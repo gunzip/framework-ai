@@ -1,17 +1,17 @@
 dataContractSpecification: 0.10.1
 id: urn:interoperability:service-catalog:eservice
 info:
-  title: Catalogo degli e-service
+  title: E-service catalogue
   version: 2.0.0
   status: active
-  description: Anagrafica degli e-service pubblicati sul catalogo.
-  owner: PDND Interoperabilità
+  description: Registry of the e-services published in the catalogue.
+  owner: PDND Interoperability
   contact:
-    name: Nome Cognome
-    email: nome.cognome@example.it
+    name: First Last
+    email: first.last@example.it
 terms:
   usage: |
-    Il job esporta l'intera tabella una volta al giorno in NDJSON.
+    The job exports the whole table once a day as NDJSON.
   noticePeriod: P1M
 servers:
   produzione:
@@ -21,48 +21,48 @@ servers:
     delimiter: new_line
 models:
   Eservice:
-    description: Anagrafica degli e-service a catalogo
+    description: Registry of the e-services in the catalogue
     type: table
     fields:
       id:
-        description: Identificativo univoco dell'e-service.
+        description: Unique identifier of the e-service.
         required: true
         type: string
         pii: false
         primary: true
         example: "017ec2a3-880d-4ca3-9805-c32901238e38"
       producerId:
-        description: Identificativo dell'ente erogatore.
+        description: Identifier of the producing entity.
         required: true
         type: string
         pii: false
         example: "017ec2a3-880d-4ca3-9805-c32901238e38"
       name:
-        description: Nome commerciale dell'e-service.
+        description: Commercial name of the e-service.
         required: true
         type: string
         pii: false
         example: Protocollo
       version:
-        description: Versione pubblicata dell'e-service.
+        description: Published version of the e-service.
         required: true
         type: string
         pii: false
         example: "1"
       isSignalHubEnabled:
-        description: Indica se l'e-service è pubblicato sul Signal Hub.
+        description: Whether the e-service is published on the Signal Hub.
         required: true
         type: boolean
         pii: false
         example: "false"
       archivedAt:
-        description: Istante di archiviazione dell'e-service.
+        description: Instant the e-service was archived.
         required: false
         type: timestamp_tz
         pii: false
         example: "2025-03-01T00:00:00Z"
       createdAt:
-        description: Istante di creazione dell'e-service.
+        description: Instant the e-service was created.
         required: true
         type: timestamp_tz
         pii: false
@@ -71,7 +71,7 @@ models:
       - tableName: eservice
         technicalFields:
           dl_event_tms:
-            description: Istante di caricamento nel data lake.
+            description: Instant the row was loaded into the data lake.
             required: true
             type: timestamp_tz
             pii: false
@@ -96,7 +96,7 @@ schema:
 examples:
   - type: csv
     model: Eservice
-    description: Un e-service di esempio
+    description: One sample e-service
     data: |
       id,producerId,name,version,isSignalHubEnabled,archivedAt,createdAt
       017ec2a3-880d-4ca3-9805-c32901238e38,017ec2a3-880d-4ca3-9805-c32901238e38,Protocollo,1,false,,2025-01-31T10:15:00Z

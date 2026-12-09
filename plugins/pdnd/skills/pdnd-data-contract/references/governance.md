@@ -1,72 +1,72 @@
-# Regole e revisione
+# Rules and review
 
-Regole dell'organizzazione che il controllo strutturale non copre, più la checklist da applicare prima di dichiarare finito un contratto o di revisionarne uno esistente.
+Organisation rules the structural check does not cover, plus the checklist to apply before declaring a contract finished or reviewing an existing one.
 
-## Regole
+## Rules
 
-**Un contratto, una tabella.** `target_tables` ha un solo elemento. La specifica ne ammette di più, ma un contratto per tabella tiene insieme controlli di qualità, service level, esempi e responsabilità. Se trovi più tabelle, la scelta di quale tenere è dell'utente: chiedila, non deciderla.
+**One contract, one table.** `target_tables` has a single entry. The specification allows more, but one contract per table keeps quality checks, service levels, examples and ownership together. If you find several tables, which one to keep is the user's call: ask, do not decide.
 
-**PII e classificazione.** `pii` è obbligatorio su ogni campo che porta un valore; un contenitore non lo dichiara, le foglie dentro di esso sì. Un campo `pii: true` non può essere `classification: public`: un dato personale non è pubblico. La combinazione è quasi sempre una svista, e va corretta prima di consegnare.
+**PII and classification.** `pii` is required on every field that carries a value; a container does not declare it, the leaves inside it do. A `pii: true` field cannot be `classification: public`: personal data is not public. The combination is almost always an oversight, and it is fixed before delivery.
 
-**I technicalFields sono pari ai campi logici.** I `technicalFields` di `target_tables` sono colonne di primo livello della tabella fisica, non campi annidati di un campo logico. Vanno scritti con la stessa forma di un campo del modello e usati come gli altri in partizionamento, service levels ed esempi di qualità. Quando elenchi "tutte le colonne", unisci `fields` e `technicalFields`.
+**Technical fields are peers of logical fields.** The `technicalFields` of `target_tables` are top-level columns of the physical table, not nested fields of a logical one. Write them in the same shape as a model field, and use them like any other in partitioning, service levels and quality examples. When you list "every column", merge `fields` and `technicalFields`.
 
-**I riferimenti restano nel contratto.** `quality.dataset` è una delle tabelle del contratto e `examples[].model` uno dei suoi modelli. Un valore che punta fuori descrive una tabella che il contratto non dichiara.
+**References stay inside the contract.** `quality.dataset` is one of the contract's tables and `examples[].model` one of its models. A value pointing outside describes a table the contract does not declare.
 
-**Nomi.** File `dc-<entità>.yaml` in kebab-case. `id` come `urn:domain:subdomain:entity` tutto in kebab-case. `tableName` come `<db>.<layer>_<tabella>`, con `layer` tra `gold`, `silver`, `bronze` e `diamond`.
+**Names.** File `dc-<entity>.yaml` in kebab-case. `id` as `urn:domain:subdomain:entity`, all kebab-case. `tableName` as `<db>.<layer>_<table>`, with `layer` among `gold`, `silver`, `bronze` and `diamond`.
 
-**Un campo, una sorgente.** Ogni campo del contratto corrisponde a una colonna reale e nasce da una sorgente letta: migrazione, DDL, entità, schema Avro, o una risposta dell'utente. Un campo aggiunto per completezza presunta è un campo che qualcuno consumerà e che non esiste.
+**One field, one source.** Every field of the contract matches a real column and comes from a source you read: a migration, a DDL, an entity, an Avro schema, or an answer from the user. A field added out of assumed completeness is a field somebody will consume and that does not exist.
 
-**Il contratto segue lo schema.** Quando una migrazione cambia una colonna, il contratto si aggiorna nella stessa modifica, insieme ad Avro ed esempi. Un contratto che descrive una versione precedente è peggio di un contratto assente, perché i consumer si fidano.
+**The contract follows the schema.** When a migration changes a column, the contract changes in the same commit, together with Avro and examples. A contract describing a previous version is worse than a missing contract, because consumers trust it.
 
-## Standard dei campi
+## Field standards
 
-Alcuni nomi di campo hanno una forma standardizzata nell'organizzazione. Quando un campo del contratto corrisponde o somiglia a uno di questi, allinea tipo, pattern ed esempio.
+Some field names have a standard shape in the organisation. When a contract field matches or resembles one of these, align its type, pattern and example.
 
-| Campo | Tipo | Pattern | Esempio | Note |
+| Field | Type | Pattern | Example | Notes |
 | --- | --- | --- | --- | --- |
-| `IUN` | `string` | `^[A-Z]{4}-[A-Z]{4}-[A-Z]{4}-[0-9]{6}-[A-Z]-[0-9]$` | `ABCD-EFGH-ILMN-202401-X-1` | identificativo univoco di una notifica SEND; il pattern è da confermare con la governance della data platform, quindi proponilo e non imporlo |
+| `IUN` | `string` | `^[A-Z]{4}-[A-Z]{4}-[A-Z]{4}-[0-9]{6}-[A-Z]-[0-9]$` | `ABCD-EFGH-ILMN-202401-X-1` | unique identifier of a SEND notification; the pattern is pending confirmation from data platform governance, so propose it and do not impose it |
 
-## Revisione
+## Review
 
-Passa la checklist in ordine e annota per ogni voce se è a posto o cosa manca. Distingui ciò che rompe da ciò che migliora: le due liste non si mescolano.
+Walk the checklist in order and note, for each item, whether it holds or what is missing. Separate what breaks from what improves: the two lists do not mix.
 
-**Da correggere** — il contratto è sbagliato o resta ambiguo:
+**Fix** — the contract is wrong or stays ambiguous:
 
-- un obbligatorio mancante: `dataContractSpecification`, `id`, `info` con `title`, `version`, `owner`, `contact`, e `pii` su ogni campo foglia;
-- un campo del contratto che non esiste nello schema reale, o che esiste nello schema e manca nel contratto;
-- un tipo che non corrisponde alla colonna, o un vincolo applicato a un tipo che non lo ammette (lunghezze su un numero, minimi su una stringa);
-- `id` o `tableName` fuori pattern;
-- `quality.dataset` o `examples[].model` che puntano fuori dal contratto;
-- `partitionBy`, `timestampField`, `lastUpdateField`, campi di `updates` e `deletes` che nominano colonne inesistenti;
-- Avro in disaccordo con i campi, o esempi che violano il tipo dichiarato;
-- `pii: true` con `classification: public`;
-- più di una `target_tables`, o un campo senza sorgente.
+- a missing required item: `dataContractSpecification`, `id`, `info` with `title`, `version`, `owner`, `contact`, and `pii` on every leaf field;
+- a contract field that does not exist in the real schema, or a column that exists in the schema and is missing from the contract;
+- a type that does not match the column, or a constraint applied to a type that does not admit it (lengths on a number, minimums on a string);
+- `id` or `tableName` outside their pattern;
+- `quality.dataset` or `examples[].model` pointing outside the contract;
+- `partitionBy`, `timestampField`, `lastUpdateField`, the `updates` and `deletes` fields naming columns that do not exist;
+- Avro disagreeing with the fields, or examples violating the declared type;
+- `pii: true` with `classification: public`;
+- more than one `target_tables`, or a field with no source.
 
-**Da migliorare** — il contratto è corretto ma si legge peggio:
+**Improve** — the contract is correct but reads worse:
 
-- `description` che ripete il nome del campo invece di spiegarne la semantica;
-- `title` assente dove il nome della colonna è criptico o abbreviato;
-- `enum` mancante su una colonna che ammette un insieme chiuso di valori noti;
-- `references` assente su una chiave esterna evidente;
-- `example` poco rappresentativo o segnaposto (`TODO`, `xxx`, `lorem`);
-- service levels assenti o generici dove la consegna ha una periodicità reale;
-- esempi con una sola riga, quando la tabella reale ha casi diversi.
+- a `description` repeating the field name instead of explaining the meaning;
+- a missing `title` where the column name is cryptic or abbreviated;
+- a missing `enum` on a column with a known closed set of values;
+- a missing `references` on an obvious foreign key;
+- an unrepresentative or placeholder `example` (`TODO`, `xxx`, `lorem`);
+- service levels missing or generic where the delivery has a real cadence;
+- examples with a single row, when the real table has distinct cases.
 
-Chiudi la revisione con due elenchi separati e, per ogni voce, il valore attuale e quello proposto. Una voce "da migliorare" che l'utente ha già scartato non si ripropone.
+Close the review with the two lists kept apart and, for every item, the current value and the proposed one. An "improve" item the user already dismissed does not come back.
 
-## Rotture per i consumer
+## Breaking changes for consumers
 
-Un contratto già consegnato è un'interfaccia. Rompono chi lo consuma:
+A delivered contract is an interface. These break whoever consumes it:
 
-- rimuovere o rinominare un campo;
-- cambiare il tipo di un campo;
-- passare `required` da `false` a `true`;
-- restringere `enum`, `minLength`, `maxLength`, `pattern`, `minimum`, `maximum` su valori che prima passavano;
-- cambiare `model` o `tableName`;
-- cambiare il tipo di un esempio che i consumer usano come riferimento di parsing.
+- removing or renaming a field;
+- changing the type of a field;
+- turning `required` from `false` to `true`;
+- tightening `enum`, `minLength`, `maxLength`, `pattern`, `minimum`, `maximum` on values that used to pass;
+- changing `model` or `tableName`;
+- changing the type of an example consumers use as a parsing reference.
 
-Aggiungere campi, allargare un insieme, introdurre un nuovo modello o un nuovo esempio non rompono. Quando la modifica rompe, il contratto va in una versione nuova di `info.version` e la PR lo dice: chi consuma sa cosa lo aspetta prima di aggiornare. `node scripts/pdnd-dc.cjs breaking <ref> dc-<entità>.yaml` confronta con il branch di base e riconosce da sé le rotture meccaniche.
+Adding fields, widening a set, introducing a new model or a new example do not break. When the change breaks, the contract takes a new `info.version` and the pull request says so: consumers know what awaits them before they upgrade. `node scripts/pdnd-dc.cjs breaking <ref> dc-<entity>.yaml` compares against the base branch and recognises the mechanical breaks on its own.
 
-## Come si risponde a una revisione
+## How to answer a review
 
-Ogni voce dice dove guardare, cosa non va nel valore attuale e quale valore metterci. Se la correzione richiede una decisione — quale tabella tenere, se una scelta era voluta, quale URL è quello vero — poni la domanda invece di scegliere. Non citare la specifica a memoria: se una regola non è in questi due file, verifica sullo schema prima di usarla.
+Every item says where to look, what is wrong with the current value, and which value to put there. When the fix needs a decision — which table to keep, whether a choice was deliberate, which URL is the real one — ask the question instead of choosing. Do not quote the specification from memory: if a rule is not in these two files, verify it against the schema before using it.

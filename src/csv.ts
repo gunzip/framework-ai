@@ -1,3 +1,5 @@
+// RFC 4180 CSV reader for the CSV examples inside a contract. Pure function: no
+// I/O and no dependency, so the CSV checks stay testable in isolation.
 export function parseCsv(text: string): string[][] {
   const rows: string[][] = [];
   let row: string[] = [];

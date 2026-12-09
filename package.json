@@ -3,11 +3,12 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Agent skill per produrre data contract PagoPA con il proprio coding agent",
+  "description": "Agent skill that produces PagoPA PDND data contracts from the consumer's own codebase",
   "scripts": {
     "test": "node --test test/*.test.ts",
     "typecheck": "tsc --noEmit",
-    "build": "esbuild src/main.ts --bundle --platform=node --format=cjs --target=node20 --outfile=plugins/pdnd/skills/pdnd-data-contract/scripts/pdnd-dc.cjs"
+    "build": "esbuild src/main.ts --bundle --platform=node --format=cjs --target=node20 --minify --legal-comments=none --outfile=plugins/pdnd/skills/pdnd-data-contract/scripts/pdnd-dc.cjs",
+    "build:check": "npm run build && git diff --exit-code -- plugins/pdnd/skills/pdnd-data-contract/scripts/pdnd-dc.cjs"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
@@ -15,6 +16,7 @@
     "typescript": "^7.0.2"
   },
   "dependencies": {
-    "yaml": "^2.9.1"
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
   }
 }

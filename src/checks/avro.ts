@@ -1,4 +1,9 @@
+// Checks that the Avro schema inside `schema.specification` agrees with the
+// model: same fields, same nullability, same order. Domain layer.
+import { z } from "zod";
+
 import type { Contract } from "../contract.ts";
+import { errorMessage } from "../errors.ts";
 import { finding, type Finding, joinList } from "../findings.ts";
 import {
   asArray,
@@ -14,22 +19,169 @@ interface AvroBlock {
   raw: unknown;
 }
 
+// The Avro schema is external input: a record is all this module reads, and the
+// field definitions stay untyped because only their name and type matter here.
+const avroRecordSchema = z.looseObject({ fields: z.array(z.unknown()) });
+
+type AvroRecord = z.infer<typeof avroRecordSchema>;
+
+export function checkAvroSchema(contract: Contract): Finding[] {
+  const models = contractModels(contract);
+  return avroBlocks(contract).flatMap((block) => checkBlock(block, models));
+}
+
+function checkBlock(block: AvroBlock, models: Record<string, unknown>): Finding[] {
+  if (!(block.name in models)) {
+    return [
+      finding(
+        "error",
+        "schema",
+        `Avro schema for a model the contract does not declare: \`${block.name}\``,
+        `The schema in \`${block.path}\` names the model \`${block.name}\`, absent from \`models\`. Add the model or remove the schema.`,
+      ),
+    ];
+  }
+
+  let avro: AvroRecord;
+  try {
+    avro = readAvro(block.raw);
+  } catch (error) {
+    return [
+      finding(
+        "error",
+        "schema",
+        "Avro schema is not valid JSON",
+        `The content of \`${block.path}\` must be a JSON string holding the Avro record schema: ${errorMessage(error)}.`,
+      ),
+    ];
+  }
+
+  const modelFields = topLevelFields(models[block.name]);
+  const modelNames = Object.keys(modelFields);
+  const avroFields = asArray(avro.fields).map(asObject);
+  const avroNames = avroFields.map((field) => String(field.name ?? ""));
+
+  return [
+    ...checkMissing(block, modelNames, avroNames),
+    ...checkExtra(block, modelNames, avroNames),
+    ...checkNullability(block, avroFields, modelFields),
+    ...checkOrder(block, modelNames, avroNames),
+  ];
+}
+
+function checkMissing(
+  block: AvroBlock,
+  modelNames: string[],
+  avroNames: string[],
+): Finding[] {
+  const missing = modelNames.filter((name) => !avroNames.includes(name));
+  if (missing.length === 0) return [];
+  return [
+    finding(
+      "error",
+      "schema",
+      "Model field missing from the Avro schema",
+      `In \`${block.path}\` these fields declared in \`models.${block.name}.fields\` are missing: ${joinList(missing)}.`,
+    ),
+  ];
+}
+
+function checkExtra(
+  block: AvroBlock,
+  modelNames: string[],
+  avroNames: string[],
+): Finding[] {
+  const extra = avroNames.filter((name) => !modelNames.includes(name));
+  if (extra.length === 0) return [];
+  return [
+    finding(
+      "error",
+      "schema",
+      "Avro field the model does not declare",
+      `In \`${block.path}\` these fields are absent from \`models.${block.name}.fields\`: ${joinList(extra)}.`,
+    ),
+  ];
+}
+
+function checkNullability(
+  block: AvroBlock,
+  avroFields: Record<string, unknown>[],
+  modelFields: Record<string, unknown>,
+): Finding[] {
+  const mismatched: string[] = [];
+  for (const avroField of avroFields) {
+    const name = String(avroField.name ?? "");
+    const modelField = modelFields[name];
+    if (!isObject(modelField)) continue;
+    const required = modelField.required === true;
+    const avroNullable = asArray(avroField.type).some(
+      (entry) => entry === "null" || asObject(entry).type === "null",
+    );
+    if (required === avroNullable) mismatched.push(name);
+  }
+
+  if (mismatched.length === 0) return [];
+  return [
+    finding(
+      "error",
+      "schema",
+      "Avro nullability differs from `required`",
+      `In \`${block.path}\` these fields break \`required\`: ${joinList(mismatched)}. A required field rejects \`null\`; an optional field carries \`"null"\` in its type union.`,
+    ),
+  ];
+}
+
+function checkOrder(
+  block: AvroBlock,
+  modelNames: string[],
+  avroNames: string[],
+): Finding[] {
+  const modelOrder = modelNames.filter((name) => avroNames.includes(name));
+  const avroOrder = avroNames.filter((name) => modelNames.includes(name));
+  if (modelOrder.join() === avroOrder.join()) return [];
+  return [
+    finding(
+      "warning",
+      "schema",
+      "Avro field order differs from the model",
+      `In \`${block.path}\` the order is ${avroOrder.join(", ")}; in \`models.${block.name}.fields\` it is ${modelOrder.join(", ")}. Align the two lists: the Avro order is part of what consumers read.`,
+    ),
+  ];
+}
+
+function readAvro(raw: unknown): AvroRecord {
+  let document: unknown;
+  try {
+    document = typeof raw === "string" ? JSON.parse(raw) : raw;
+  } catch (error) {
+    throw new Error(`not valid JSON: ${errorMessage(error)}`, { cause: error });
+  }
+
+  const parsed = avroRecordSchema.safeParse(document);
+  if (!parsed.success) {
+    throw new Error('missing a "fields" array', { cause: parsed.error });
+  }
+  return parsed.data;
+}
+
 function avroBlocks(contract: Contract): AvroBlock[] {
   const models = asObject(asObject(contract.schema).specification).models;
   const blocks: AvroBlock[] = [];
 
   const push = (name: unknown, path: string, value: unknown) => {
-    const resolvedName =
+    const resolved =
       typeof name === "string" && name
         ? name
         : typeof asObject(value).model === "string"
           ? String(asObject(value).model)
           : "";
-    if (!resolvedName) return;
+    if (!resolved) return;
     const raw = isObject(value) && "schema" in value ? asObject(value).schema : value;
-    blocks.push({ name: resolvedName, path, raw });
+    blocks.push({ name: resolved, path, raw });
   };
 
+  // Two shapes are accepted by the specification: a map of name to schema, or a
+  // list of entries that carry the model name beside the schema.
   if (Array.isArray(models)) {
     models.forEach((entry, index) => {
       const path = `schema.specification.models[${index}]`;
@@ -48,106 +200,4 @@ function avroBlocks(contract: Contract): AvroBlock[] {
     push(name, `schema.specification.models.${name}`, value);
   }
   return blocks;
-}
-
-export function checkAvroSchema(contract: Contract): Finding[] {
-  const findings: Finding[] = [];
-  const models = contractModels(contract);
-
-  for (const block of avroBlocks(contract)) {
-    if (!(block.name in models)) {
-      findings.push(
-        finding(
-          "error",
-          "schema",
-          `Schema Avro per il model inesistente \`${block.name}\``,
-          `Lo schema in \`${block.path}\` dichiara il model \`${block.name}\`, che non esiste in \`models\`. Aggiungi il model oppure rimuovi lo schema.`,
-        ),
-      );
-      continue;
-    }
-
-    let avro: Record<string, any>;
-    try {
-      const parsed = typeof block.raw === "string" ? JSON.parse(block.raw) : block.raw;
-      avro = asObject(parsed);
-      if (!Array.isArray(avro.fields)) throw new Error('manca la chiave "fields"');
-    } catch (error) {
-      findings.push(
-        finding(
-          "error",
-          "schema",
-          "Schema Avro non è JSON valido",
-          `Il contenuto di \`${block.path}\` deve essere una stringa JSON con lo schema Avro del record: ${(error as Error).message}.`,
-        ),
-      );
-      continue;
-    }
-
-    const modelFields = topLevelFields(models[block.name]);
-    const modelNames = Object.keys(modelFields);
-    const avroFields = asArray(avro.fields).map(asObject);
-    const avroNames = avroFields.map((field) => String(field.name ?? ""));
-
-    const missing = modelNames.filter((name) => !avroNames.includes(name));
-    if (missing.length > 0) {
-      findings.push(
-        finding(
-          "error",
-          "schema",
-          "Campo del model assente nello schema Avro",
-          `In \`${block.path}\` mancano i campi dichiarati in \`models.${block.name}.fields\`: ${joinList(missing)}.`,
-        ),
-      );
-    }
-
-    const extra = avroNames.filter((name) => !modelNames.includes(name));
-    if (extra.length > 0) {
-      findings.push(
-        finding(
-          "error",
-          "schema",
-          "Campo Avro non dichiarato nel model",
-          `In \`${block.path}\` ci sono campi assenti da \`models.${block.name}.fields\`: ${joinList(extra)}.`,
-        ),
-      );
-    }
-
-    const nullableMismatch: string[] = [];
-    for (const field of avroFields) {
-      const name = String(field.name ?? "");
-      const modelField = modelFields[name];
-      if (!isObject(modelField)) continue;
-      const required = modelField.required === true;
-      const avroNullable = asArray(field.type).some(
-        (entry) => entry === "null" || asObject(entry).type === "null",
-      );
-      if (required === avroNullable) nullableMismatch.push(name);
-    }
-    if (nullableMismatch.length > 0) {
-      findings.push(
-        finding(
-          "error",
-          "schema",
-          "Nullabilità Avro diversa da `required`",
-          `In \`${block.path}\` questi campi non rispettano \`required\`: ${joinList(nullableMismatch)}. Un campo obbligatorio non ammette \`null\`; un campo opzionale deve includere \`"null"\` nell'unione del tipo.`,
-        ),
-      );
-    }
-
-    const modelOrder = modelNames.filter((name) => avroNames.includes(name));
-    const avroOrder = avroNames.filter((name) => modelNames.includes(name));
-    if (modelOrder.join() !== avroOrder.join()) {
-      findings.push(
-        finding(
-          "warning",
-          "schema",
-          "Ordine dei campi Avro diverso dal model",
-          `In \`${block.path}\` l'ordine è ${avroOrder.join(", ")}; in \`models.${block.name}.fields\` è ${modelOrder.join(", ")}. Allinea i due elenchi: l'ordine Avro fa parte del contratto con i consumer.`,
-        ),
-      );
-    }
-  }
-
-  return findings;
 }

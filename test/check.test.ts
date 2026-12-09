@@ -1,15 +1,47 @@
-import { test } from "node:test";
+// Behaviour of the local checks: each test breaks one aspect of a valid contract
+// and asserts the finding it must produce (severity, area, named location). The
+// contract is parsed through the same zod adapter the CLI uses.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { test } from "node:test";
 
 import { parseContract } from "../src/contract.ts";
 import { checkContract } from "../src/check.ts";
 
-const cleanPath = fileURLToPath(new URL("../plugins/pdnd/skills/pdnd-data-contract/references/esempio-minimo.yaml", import.meta.url));
+const cleanPath = fileURLToPath(new URL("../plugins/pdnd/skills/pdnd-data-contract/references/example-minimal.yaml", import.meta.url));
 
-function cleanContract(): any {
-  return parseContract(readFileSync(cleanPath, "utf8"));
+// The zod adapter types a contract as `Record<string, unknown>` because it cannot
+// know the document. The tests walk it by path and break it on purpose, so they
+// narrow it once to the shape they touch instead of casting at every access.
+interface FieldNode {
+  title?: string;
+  type?: string;
+  required?: boolean;
+  pii?: boolean;
+  items?: FieldNode;
+  [key: string]: unknown;
+}
+
+interface Fixture {
+  info: { title: string; [key: string]: unknown };
+  servers: Record<string, Record<string, unknown>>;
+  models: {
+    Eservice: {
+      fields: Record<string, FieldNode>;
+      target_tables: Record<string, unknown>[];
+    };
+  };
+  schema: { specification: { models: Record<string, string>[] } };
+  examples: { model: string; data: string; [key: string]: unknown }[];
+  quality: { dataset: string; [key: string]: unknown };
+  servicelevels: { updates: { lastUpdateField: string; [key: string]: unknown } };
+  definitions?: Record<string, unknown>;
+  [key: string]: unknown;
+}
+
+function cleanContract(): Fixture {
+  return parseContract(readFileSync(cleanPath, "utf8")) as Fixture;
 }
 
 function titles(findings: { title: string }[]): string {
@@ -17,15 +49,15 @@ function titles(findings: { title: string }[]): string {
 }
 
 function one(findings: { title: string; detail: string; severity: string; area: string }[]) {
-  assert.equal(findings.length, 1, `atteso un solo finding, trovati:\n${titles(findings)}`);
+  assert.equal(findings.length, 1, `expected a single finding, got:\n${titles(findings)}`);
   return findings[0]!;
 }
 
-test("un contratto coerente non produce finding", () => {
+test("a consistent contract produces no findings", () => {
   assert.deepEqual(checkContract(cleanContract()), []);
 });
 
-test("il blocco Avro che punta a un model inesistente è un errore", () => {
+test("an Avro block naming a model outside the contract is an error", () => {
   const contract = cleanContract();
   contract.schema.specification.models = [{ EserviceX: contract.schema.specification.models[0]!.Eservice }];
 
@@ -35,7 +67,7 @@ test("il blocco Avro che punta a un model inesistente è un errore", () => {
   assert.match(finding.title, /EserviceX/);
 });
 
-test("un campo del model assente dallo schema Avro è un errore", () => {
+test("a model field missing from the Avro schema is an error", () => {
   const contract = cleanContract();
   contract.schema.specification.models[0].Eservice = JSON.stringify({
     type: "record",
@@ -54,7 +86,7 @@ test("un campo del model assente dallo schema Avro è un errore", () => {
   assert.match(finding.detail, /createdAt/);
 });
 
-test("un campo Avro che il model non dichiara è un errore", () => {
+test("an Avro field the model does not declare is an error", () => {
   const contract = cleanContract();
   contract.schema.specification.models[0].Eservice = JSON.stringify({
     type: "record",
@@ -75,7 +107,7 @@ test("un campo Avro che il model non dichiara è un errore", () => {
   assert.match(finding.detail, /deletedAt/);
 });
 
-test("required del model e nullability Avro che non concordano sono un errore", () => {
+test("a disagreement between model required and Avro nullability is an error", () => {
   const contract = cleanContract();
   contract.schema.specification.models[0].Eservice = JSON.stringify({
     type: "record",
@@ -95,7 +127,7 @@ test("required del model e nullability Avro che non concordano sono un errore", 
   assert.match(finding.detail, /id/);
 });
 
-test("l'ordine dei campi diverso tra model e Avro è un warning", () => {
+test("a different field order between model and Avro is a warning", () => {
   const contract = cleanContract();
   contract.schema.specification.models[0].Eservice = JSON.stringify({
     type: "record",
@@ -114,7 +146,7 @@ test("l'ordine dei campi diverso tra model e Avro è un warning", () => {
   assert.equal(finding.severity, "warning");
 });
 
-test("un blocco Avro che non è JSON valido è un errore", () => {
+test("an Avro block that is not valid JSON is an error", () => {
   const contract = cleanContract();
   contract.schema.specification.models[0].Eservice = "{ non json";
 
@@ -122,7 +154,7 @@ test("un blocco Avro che non è JSON valido è un errore", () => {
   assert.equal(finding.severity, "error");
 });
 
-test("l'header CSV che non corrisponde al model è un errore", () => {
+test("a CSV header that does not match the model is an error", () => {
   const contract = cleanContract();
   contract.examples[0].data =
     "id,producerId,name,version,enabled,createdAt,deletedAt\n" +
@@ -133,7 +165,7 @@ test("l'header CSV che non corrisponde al model è un errore", () => {
   assert.match(finding.detail, /deletedAt/);
 });
 
-test("una riga CSV con un numero di colonne diverso dall'header è un errore", () => {
+test("a CSV row with a different number of columns than the header is an error", () => {
   const contract = cleanContract();
   contract.examples[0].data =
     "id,producerId,name,version,enabled,createdAt\n" +
@@ -141,10 +173,10 @@ test("una riga CSV con un numero di colonne diverso dall'header è un errore", (
 
   const finding = one(checkContract(contract));
   assert.equal(finding.severity, "error");
-  assert.match(finding.title, /righe/);
+  assert.match(finding.title, /rows/);
 });
 
-test("le chiavi di un esempio JSON che non corrispondono al model sono un errore", () => {
+test("JSON example keys that do not match the model are an error", () => {
   const contract = cleanContract();
   contract.examples[1].data =
     '{"id":"017ec2a3-880d-4ca3-9805-c32901238e38","producerId":"017ec2a3-880d-4ca3-9805-c32901238e38","name":"Protocollo","version":1,"enabled":true,"createdAt":"2025-01-31T10:15:00Z","deletedAt":null}\n';
@@ -154,7 +186,7 @@ test("le chiavi di un esempio JSON che non corrispondono al model sono un errore
   assert.match(finding.detail, /deletedAt/);
 });
 
-test("un campo required assente da ogni record dell'esempio JSON è un errore", () => {
+test("a required field absent from every JSON example record is an error", () => {
   const contract = cleanContract();
   contract.examples[1].data =
     '{"id":"017ec2a3-880d-4ca3-9805-c32901238e38","producerId":"017ec2a3-880d-4ca3-9805-c32901238e38","name":"Protocollo","version":1,"enabled":true}\n';
@@ -164,7 +196,7 @@ test("un campo required assente da ogni record dell'esempio JSON è un errore", 
   assert.match(finding.detail, /createdAt/);
 });
 
-test("un server con format json senza delimiter è un warning", () => {
+test("a server with format json and no delimiter is a warning", () => {
   const contract = cleanContract();
   delete contract.servers.collaudo.delimiter;
 
@@ -174,7 +206,7 @@ test("un server con format json senza delimiter è un warning", () => {
   assert.match(finding.detail, /collaudo/);
 });
 
-test("un campo di partizionamento non dichiarato nel model è un errore", () => {
+test("a partition field the model does not declare is an error", () => {
   const contract = cleanContract();
   contract.models.Eservice.target_tables[0].partitionBy = [{ field: "dl_event_ts", type: "timestamp_tz", extraction: "day" }];
 
@@ -183,16 +215,16 @@ test("un campo di partizionamento non dichiarato nel model è un errore", () => 
   assert.match(finding.detail, /dl_event_ts/);
 });
 
-test("il partizionamento su un campo annidato è un warning", () => {
+test("partitioning on a nested field is a warning", () => {
   const contract = cleanContract();
   contract.models.Eservice.fields.metadata = {
-    title: "Metadati",
-    description: "Attributi aggiuntivi.",
+    title: "Metadata",
+    description: "Additional attributes.",
     required: false,
     type: "map",
     pii: false,
     fields: {
-      tenant: { title: "Tenant", description: "Ente.", required: false, type: "string", pii: false },
+      tenant: { title: "Tenant", description: "Entity.", required: false, type: "string", pii: false },
     },
   };
   contract.schema.specification.models[0].Eservice = JSON.stringify({
@@ -219,7 +251,7 @@ test("il partizionamento su un campo annidato è un warning", () => {
   assert.equal(finding.area, "partitioning");
 });
 
-test("più tabelle fisiche nello stesso contratto sono un warning che dice quale tenere", () => {
+test("several physical tables in one contract raise a warning naming the one to keep", () => {
   const contract = cleanContract();
   contract.models.Eservice.target_tables.push({
     tableName: "eservice_history",
@@ -233,7 +265,7 @@ test("più tabelle fisiche nello stesso contratto sono un warning che dice quale
   assert.match(finding.detail, /eservice/);
 });
 
-test("un dataset dei quality check fuori dal contratto è un errore", () => {
+test("a quality check dataset outside the contract is an error", () => {
   const contract = cleanContract();
   contract.quality.dataset = "eservice_old";
 
@@ -242,7 +274,7 @@ test("un dataset dei quality check fuori dal contratto è un errore", () => {
   assert.match(finding.detail, /eservice_old/);
 });
 
-test("un esempio riferito a un model fuori dal contratto è un errore", () => {
+test("an example naming a model outside the contract is an error", () => {
   const contract = cleanContract();
   contract.examples[0].model = "EserviceX";
 
@@ -251,7 +283,7 @@ test("un esempio riferito a un model fuori dal contratto è un errore", () => {
   assert.match(finding.detail, /EserviceX/);
 });
 
-test("valori dell'esempio JSON di tipo diverso dal model sono un warning", () => {
+test("JSON example values of a different type than the model are a warning", () => {
   const contract = cleanContract();
   contract.examples[1].data =
     '{"id":"017ec2a3-880d-4ca3-9805-c32901238e38","producerId":"017ec2a3-880d-4ca3-9805-c32901238e38","name":"Protocollo","version":"1","enabled":"true","createdAt":"2025-01-31T10:15:00Z"}\n';
@@ -261,7 +293,7 @@ test("valori dell'esempio JSON di tipo diverso dal model sono un warning", () =>
   assert.match(finding.detail, /version/);
 });
 
-test("un valore fuori dal minimum dichiarato nel model è un warning", () => {
+test("a value below the model minimum is a warning", () => {
   const contract = cleanContract();
   contract.examples[1].data =
     '{"id":"017ec2a3-880d-4ca3-9805-c32901238e38","producerId":"017ec2a3-880d-4ca3-9805-c32901238e38","name":"Protocollo","version":0,"enabled":true,"createdAt":"2025-01-31T10:15:00Z"}\n';
@@ -271,9 +303,13 @@ test("un valore fuori dal minimum dichiarato nel model è un warning", () => {
   assert.match(finding.detail, /minimum/);
 });
 
-test("il name del campo che ripete title o description è un warning", () => {
+test("a field name repeating title or description is a warning", () => {
   const contract = cleanContract();
-  contract.models.Eservice.fields.name = { ...contract.models.Eservice.fields.name, name: "Nome" };
+  contract.models.Eservice.fields.name = {
+    ...contract.models.Eservice.fields.name,
+    name: "Status",
+    title: "Status",
+  };
 
   const finding = one(checkContract(contract));
   assert.equal(finding.severity, "warning");
@@ -281,7 +317,7 @@ test("il name del campo che ripete title o description è un warning", () => {
   assert.match(finding.detail, /name/);
 });
 
-test("un riferimento di servicelevels a un campo inesistente è un errore", () => {
+test("a servicelevels reference to a missing field is an error", () => {
   const contract = cleanContract();
   contract.servicelevels.updates.lastUpdateField = "lastUpdate";
 
@@ -291,9 +327,9 @@ test("un riferimento di servicelevels a un campo inesistente è un errore", () =
   assert.match(finding.detail, /lastUpdate/);
 });
 
-test("spazi iniziali o finali in un valore sono un warning", () => {
+test("leading or trailing spaces in a value are a warning", () => {
   const contract = cleanContract();
-  contract.info.title = "Catalogo degli e-service ";
+  contract.info.title = "E-service catalogue ";
 
   const finding = one(checkContract(contract));
   assert.equal(finding.severity, "warning");
@@ -301,9 +337,9 @@ test("spazi iniziali o finali in un valore sono un warning", () => {
   assert.match(finding.detail, /info\.title/);
 });
 
-test("la lista dei finding è ordinata per severità: prima gli errori", () => {
+test("findings are sorted by severity: errors first", () => {
   const contract = cleanContract();
-  contract.info.title = "Catalogo degli e-service ";
+  contract.info.title = "E-service catalogue ";
   delete contract.servers.collaudo.delimiter;
   contract.quality.dataset = "eservice_old";
 
@@ -314,7 +350,7 @@ test("la lista dei finding è ordinata per severità: prima gli errori", () => {
   );
 });
 
-test("un campo senza pii è un errore che nomina il campo", () => {
+test("a field without pii is an error naming the field", () => {
   const contract = cleanContract();
   delete contract.models.Eservice.fields.name.pii;
 
@@ -324,21 +360,21 @@ test("un campo senza pii è un errore che nomina il campo", () => {
   assert.match(finding.detail, /`Eservice\.name`/);
 });
 
-test("pii obbligatorio vale anche per i campi annidati, con il loro percorso", () => {
+test("pii is also required on nested fields, reported by path", () => {
   const contract = cleanContract();
   contract.models.Eservice.fields.recipients = {
-    title: "Destinatari",
-    description: "Destinatari della notifica.",
+    title: "Recipients",
+    description: "Notification recipients.",
     required: false,
     type: "array",
     pii: false,
     items: {
-      title: "Destinatario",
-      description: "Un destinatario.",
+      title: "Recipient",
+      description: "A single recipient.",
       type: "object",
       pii: false,
       fields: {
-        fiscalCode: { title: "Codice fiscale", description: "Codice fiscale.", type: "string" },
+        fiscalCode: { title: "Tax code", description: "Tax code of the recipient.", type: "string" },
       },
     },
   };
@@ -356,20 +392,20 @@ test("pii obbligatorio vale anche per i campi annidati, con il loro percorso", (
   assert.match(finding.detail, /recipients\.items\.fields\.fiscalCode/);
 });
 
-test("i campi che ereditano da una definition con $ref non chiedono pii", () => {
+test("fields inheriting from a $ref definition do not ask for pii", () => {
   const contract = cleanContract();
   contract.models.Eservice.fields.name = { $ref: "#/definitions/NomeCommerciale", required: true };
   contract.definitions = {
     NomeCommerciale: {
-      title: "Nome commerciale",
-      description: "Nome con cui l'e-service è pubblicato.",
+      title: "Commercial name",
+      description: "Name the e-service is published under.",
       type: "string",
     },
   };
   assert.deepEqual(checkContract(contract), []);
 });
 
-test("più campi senza pii finiscono in un solo errore", () => {
+test("several fields without pii end up in a single error", () => {
   const contract = cleanContract();
   delete contract.models.Eservice.fields.name.pii;
   delete contract.models.Eservice.fields.createdAt.pii;
@@ -380,19 +416,19 @@ test("più campi senza pii finiscono in un solo errore", () => {
   assert.match(finding.detail, /createdAt/);
 });
 
-test("i campi contenitore non chiedono pii: lo dichiarano solo le foglie", () => {
+test("container fields do not ask for pii: only leaves declare it", () => {
   const contract = cleanContract();
   contract.models.Eservice.fields.recipients = {
-    title: "Destinatari",
-    description: "Enti destinatari dell'e-service.",
+    title: "Recipients",
+    description: "Entities receiving the e-service.",
     required: false,
     type: "array",
     items: {
       type: "object",
       fields: {
         fiscalCode: {
-          title: "Codice fiscale",
-          description: "Codice fiscale dell'ente destinatario.",
+          title: "Tax code",
+          description: "Tax code of the receiving entity.",
           required: true,
           type: "string",
           pii: false,

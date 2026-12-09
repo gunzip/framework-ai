@@ -1,74 +1,74 @@
 ---
 name: pdnd-data-contract
-description: Scrive, aggiorna e revisiona i data contract PagoPA (`dc-<entità>.yaml` della specifica pdnd-data-contract-specification) ricavando campi e tipi dalla codebase e validandoli con gli script inclusi e con pdnd-data-contract-cli. Usala per creare un data contract, aggiornarne uno dopo una modifica di schema, validare o revisionare un `dc-*.yaml`, o prepararne la pull request.
+description: Writes, updates and reviews PagoPA data contracts (`dc-<entity>.yaml` of the pdnd-data-contract-specification) by grounding fields and types in the consumer's own codebase, then validating them with the bundled scripts and with pdnd-data-contract-cli. Use it to create a data contract, update one after a schema change, validate or review a `dc-*.yaml`, or prepare its pull request.
 ---
 
-# Data contract PagoPA
+# PagoPA data contract
 
-Un data contract (`dc-<entità>.yaml`) descrive una tabella del Data Lake: campi logici, tabella fisica, schema Avro, esempi, controlli di qualità, service level. Il suo valore sta nell'essere **ancorato**: ogni nome, tipo e vincolo viene da una sorgente letta — migrazione, modello ORM, DDL, schema Avro, risposta esplicita dell'utente. Ciò che non è ancorato è un **buco**, e un buco si chiude con una domanda, mai con un'ipotesi plausibile.
+A data contract (`dc-<entity>.yaml`) describes a Data Lake table: logical fields, physical table, Avro schema, examples, quality checks, service levels. Its worth comes from being **anchored**: every name, type and constraint comes from a source you read — a migration, an ORM model, a DDL, an Avro schema, an explicit answer from the user. What is not anchored is a **gap**, and a gap closes with a question, never with a plausible guess.
 
-## 1. Scansione
+## 1. Scan
 
-Cerca lo schema reale prima di aprire il file. Sorgenti, in ordine di autorità: migrazioni e DDL, modello ORM o entità, schema Avro/protobuf già versionato, configurazione di ingestion, documentazione (Confluence o Jira via MCP, se disponibile), altri `dc-*.yaml` dello stesso repo.
+Find the real schema before opening the file. Sources, in order of authority: migrations and DDL, ORM models or entities, an already versioned Avro/protobuf schema, ingestion configuration, documentation (Confluence or Jira through MCP, when available), other `dc-*.yaml` files in the same repository.
 
-Per la tabella che devi descrivere annota colonna per colonna nome fisico, tipo, nullabilità, chiave, enum e vincoli; annota a parte la partizione, i campi tecnici aggiunti dall'ingestion e il nome completo della tabella fisica (`db.schema_tabella`).
+For the table you have to describe, record field by field the physical name, type, nullability, key, enum and constraints; record separately the partition, the technical fields added by ingestion, and the full name of the physical table (`db.table_schema`).
 
-**Finito quando** ogni campo che scriverai ha una sorgente citabile come `file:riga`, e i buchi sono elencati.
+**Done when** every field you are about to write has a citable source as `file:line`, and the gaps are listed.
 
-## 2. Intervista
+## 2. Interview
 
-Chiedi solo ciò che il codice non può dire: dominio, sottodominio ed entità per l'id, owner e contatto, stato, disponibilità, retention, se il contratto descrive un'ingestion o una tabella già presente sul Data Lake, quali colonne sono PII e con quale classificazione. Raggruppa le domande in un giro solo e, dove le opzioni si ricavano dal repo, proponile come scelte.
+Ask only what the code cannot say: domain, subdomain and entity for the id, owner and contact, status, availability, retention, whether the contract describes an ingestion or a table already on the Data Lake, which columns are PII and with which classification. Group the questions into a single round and, where the repository narrows the options, offer them as choices.
 
-**Finito quando** ogni buco della scansione ha una risposta esplicita, oppure compare come "non disponibile" nel riepilogo finale.
+**Done when** every gap from the scan has an explicit answer, or appears as "unavailable" in the final summary.
 
-## 3. Stesura
+## 3. Draft
 
-Ordine di lavoro: `id` e `info`, poi `models` con i `fields`, `target_tables` con technicalFields e partizione, `schema` Avro, `examples`, `quality`, `servicelevels`, infine `servers` e `terms`.
+Work in this order: `id` and `info`, then `models` with their `fields`, `target_tables` with technicalFields and partition, `schema` Avro, `examples`, `quality`, `servicelevels`, finally `servers` and `terms`.
 
-La forma di ogni sezione, i tipi ammessi e i vincoli per tipo sono in `references/specifica.md`. Le regole PagoPA che il lint non controlla — un contratto per tabella, technicalFields, PII e classificazione, pattern di `tableName` e `id` — sono in `references/governance.md`.
+The shape of each section, the allowed types and the per-type constraints are in `references/spec.md`. The PagoPA rules the lint does not check — one contract per table, technicalFields, PII and classification, `tableName` and `id` patterns — are in `references/governance.md`.
 
-**Finito quando** ogni sezione presente è giustificata da una sorgente, ogni campo foglia ha `type`, `description` e `pii`, e nessun campo esiste solo perché "un contratto così di solito ce l'ha".
+**Done when** every section present is justified by a source, every leaf field has `type`, `description` and `pii`, and no field exists just because "a contract usually has one".
 
-## 4. Validazione
+## 4. Validate
 
-Gli script stanno in `scripts/`, accanto a questo file: lancia i comandi dalla cartella della skill.
-
-```bash
-node scripts/pdnd-dc.cjs check dc-<entità>.yaml
-```
-
-Controlla campi, partizionamento, schema Avro, esempi, quality e servicelevels; `--json` dà il dettaglio, `--strict` tratta gli avvisi come errori. Poi il lint ufficiale della specifica:
+The scripts live in `scripts/`, next to this file: run the commands from the skill folder.
 
 ```bash
-pdnd-data-contract-cli lint dc-<entità>.yaml
+node scripts/pdnd-dc.cjs check dc-<entity>.yaml
 ```
 
-Il lint ufficiale non è su PyPI pubblico: si installa dall'indice PagoPA (`pip install pdnd-data-contract-cli`) o dal sorgente, con la versione fissata:
+It checks fields, partitioning, Avro schema, examples, quality and servicelevels; `--json` gives the detail, `--strict` treats warnings as errors. Then the specification's official lint:
+
+```bash
+pdnd-data-contract-cli lint dc-<entity>.yaml
+```
+
+The official CLI is not on public PyPI: install it from the PagoPA index (`pip install pdnd-data-contract-cli`) or from source, with the version pinned:
 
 ```bash
 pip install "pdnd-data-contract-cli @ git+https://github.com/pagopa/pdnd-data-contract-cli@pdnd_datacontract_cli_v0.1.9"
 ```
 
-`node scripts/pdnd-dc.cjs doctor` dice se manca. Quando manca, `check` è la verifica disponibile e il riepilogo lo dice, senza presentare il contratto come validato dalla specifica.
+`node scripts/pdnd-dc.cjs doctor` reports whether it is missing. When it is, `check` is the verification you have, and the summary says so, rather than presenting the contract as validated against the specification.
 
-Per le rotture fra due versioni: `node scripts/pdnd-dc.cjs breaking <ref> dc-<entità>.yaml` confronta con un ref git, `breaking vecchio.yaml nuovo.yaml` con un file già nel workspace. Un campo rimosso o rinominato, un tipo cambiato, un `required` passato a `true` rompono i consumer e vanno scritti nella PR, non scoperti dopo. Senza la CLI ufficiale puoi leggere le due versioni e dire cosa si rompe, dichiarando che il confronto è manuale.
+For breaking changes between two versions: `node scripts/pdnd-dc.cjs breaking <ref> dc-<entity>.yaml` compares against a git ref, `breaking old.yaml new.yaml` against a file already in the workspace. A removed or renamed field, a changed type, a `required` turned `true` break consumers and belong in the pull request description, not in a post-merge discovery. Without the official CLI you can read both versions and state what breaks, declaring the comparison as manual.
 
-**Finito quando** `check` esce 0 sull'ultima versione del file e, se la CLI è installata, anche `lint`. Un avviso che scegli di lasciare ha una riga di motivazione nel riepilogo.
+**Done when** `check` exits 0 on the latest version of the file and, when the CLI is installed, `lint` does too. A warning you choose to keep has one line of justification in the summary.
 
-## 5. Consegna
+## 5. Deliver
 
-Il contratto va committato insieme alla modifica di schema che lo ha reso necessario, così non resta indietro. Quando il data contract vive in un altro repo — `pagopa/pdnd-data-contracts` per i contratti delle entità del Data Lake — apri la PR là con `gh` e lascia intatto il repo di partenza.
+The contract is committed together with the schema change that made it necessary, so the two never drift apart. When the data contract lives in another repository — `pagopa/pdnd-data-contracts` for Data Lake entity contracts — open the pull request there with `gh` and leave the origin repository untouched.
 
-**Finito quando** il file è committato, le verifiche del passo 4 sono verdi sull'ultima versione, e il messaggio della PR elenca da dove viene ogni campo non ovvio, le decisioni prese dall'utente e i buchi rimasti aperti.
+**Done when** the file is committed, the verification from step 4 is green on the latest version, and the pull request description lists where every non-obvious field comes from, the decisions the user made, and the gaps left open.
 
-## Revisione di un contratto esistente
+## Reviewing an existing contract
 
-Per un `dc-*.yaml` già scritto, i passi 1 e 2 diventano la lettura del file e delle sue sorgenti: verifica che ogni campo corrisponda ancora allo schema reale, che esempi e Avro siano allineati, e che i riferimenti (`quality.dataset`, `examples[].model`, `servicelevels`) puntino a ciò che il contratto dichiara. La checklist condivisa è in `references/governance.md`; i passi 4 e 5 restano identici.
+For a `dc-*.yaml` that already exists, steps 1 and 2 become reading the file and its sources: verify that every field still matches the real schema, that examples and Avro are aligned, and that the references (`quality.dataset`, `examples[].model`, `servicelevels`) point at what the contract declares. The shared checklist is in `references/governance.md`; steps 4 and 5 stay identical.
 
-## Riferimenti
+## References
 
-- `references/specifica.md` — sezioni del file, campi obbligatori, tipi ammessi, vincoli per tipo, formato di esempi, quality, servicelevels. Da leggere quando scrivi o correggi una qualsiasi sezione.
-- `references/governance.md` — regole PagoPA e checklist di revisione. Da leggere prima di dichiarare finito un contratto e quando revisioni un file esistente.
-- `references/esempio-minimo.yaml` — un contratto conforme e commentato, come punto di partenza per la struttura.
+- `references/spec.md` — file sections, required fields, allowed types, per-type constraints, example formats, quality, servicelevels. Read it when you write or fix any section.
+- `references/governance.md` — PagoPA rules and the review checklist. Read it before declaring a contract finished, and when reviewing an existing file.
+- `references/example-minimal.yaml` — a compliant, commented contract, as a starting point for the shape.
 
-Per il dettaglio formale la fonte è `datacontract.schema.json` nel repo `pagopa/pdnd-data-contract-specification`: se una regola di questi riferimenti e il tuo ricordo della specifica divergono, vincono i riferimenti, e in caso di dubbio si legge lo schema.
+For the formal detail the source is `datacontract.schema.json` in the `pagopa/pdnd-data-contract-specification` repository: if a rule in these references and your memory of the specification diverge, the references win, and when in doubt read the schema.

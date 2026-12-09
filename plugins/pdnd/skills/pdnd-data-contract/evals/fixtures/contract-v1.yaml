@@ -1,96 +1,75 @@
 dataContractSpecification: 0.10.1
 id: urn:interoperability:service-catalog:eservice
 info:
-  title: Catalogo degli e-service
-  version: 1.0.0
+  title: E-service catalogue
+  version: 1.2.0
   status: active
-  description: Anagrafica degli e-service pubblicati sul catalogo.
-  owner: PDND Interoperabilità
+  description: Registry of the e-services published in the catalogue.
+  owner: PDND Interoperability
   contact:
-    name: Nome Cognome
-    url: https://example.atlassian.net/wiki/spaces/EXAMPLE
-    email: nome.cognome@example.it
-
+    name: First Last
+    email: first.last@example.it
 terms:
   usage: |
-    Il job esporta l'intera tabella una volta al giorno e produce file NDJSON,
-    ognuno dei quali contiene al massimo 1.000 record.
+    The job exports the whole table once a day as NDJSON.
   noticePeriod: P1M
-
 servers:
-  collaudo:
-    type: s3
-    location: s3://example-data-lake-exports-test/data/eservices/YYYYMMDD
-    format: json
-    delimiter: new_line
   produzione:
     type: s3
     location: s3://example-data-lake-exports-prod/data/eservices/YYYYMMDD
     format: json
     delimiter: new_line
-
 models:
   Eservice:
-    description: Anagrafica degli e-service a catalogo
+    description: Registry of the e-services in the catalogue
     type: table
     fields:
       id:
-        title: Identificativo dell'e-service
-        description: Identificativo univoco dell'e-service.
+        description: Unique identifier of the e-service.
         required: true
         type: string
         pii: false
         primary: true
         example: "017ec2a3-880d-4ca3-9805-c32901238e38"
       producerId:
-        title: Ente erogatore
-        description: Identificativo dell'ente erogatore.
+        description: Identifier of the producing entity.
         required: true
         type: string
         pii: false
         example: "017ec2a3-880d-4ca3-9805-c32901238e38"
       name:
-        title: Nome
-        description: Nome commerciale dell'e-service.
+        description: Commercial name of the e-service.
         required: true
         type: string
         pii: false
         example: Protocollo
       version:
-        title: Versione
-        description: Versione pubblicata dell'e-service.
+        description: Published version of the e-service.
         required: true
         type: int
         pii: false
         minimum: 1
         example: "1"
       enabled:
-        title: Attivo
-        description: Indica se l'e-service è attivo.
+        description: Whether the e-service is enabled.
         required: false
         type: boolean
         pii: false
         example: "true"
       createdAt:
-        title: Data di creazione
-        description: Istante di creazione dell'e-service.
+        description: Instant the e-service was created.
         required: true
         type: timestamp_tz
+        pii: false
         example: "2025-01-31T10:15:00Z"
     target_tables:
       - tableName: eservice
         technicalFields:
           dl_event_tms:
-            title: Timestamp tecnico di caricamento
-            description: Istante di caricamento nel data lake.
+            description: Instant the row was loaded into the data lake.
             required: true
             type: timestamp_tz
             pii: false
-        partitionBy:
-          - field: dl_event_tms
-            type: timestamp_tz
-            extraction: day
-
 schema:
   type: avro
   specification:
@@ -99,42 +78,29 @@ schema:
           {
             "type": "record",
             "name": "Eservice",
-            "namespace": "urn.interoperability.service_catalog",
             "fields": [
               {"name": "id", "type": "string"},
               {"name": "producerId", "type": "string"},
               {"name": "name", "type": "string"},
               {"name": "version", "type": "int"},
+              {"name": "enabled", "type": ["null", "boolean"], "default": null},
               {"name": "createdAt", "type": "string"}
             ]
           }
-
 examples:
   - type: csv
     model: Eservice
-    description: Due e-service di esempio
+    description: One sample e-service
     data: |
       id,producerId,name,version,enabled,createdAt
       017ec2a3-880d-4ca3-9805-c32901238e38,017ec2a3-880d-4ca3-9805-c32901238e38,Protocollo,1,true,2025-01-31T10:15:00Z
-      017ec2a3-880d-4ca3-9805-c32901238e39,017ec2a3-880d-4ca3-9805-c32901238e39,Firma,2,false,2025-02-01T08:00:00Z
-  - type: json
-    model: Eservice
-    description: Record NDJSON di esempio
-    data: |
-      {"id":"017ec2a3-880d-4ca3-9805-c32901238e38","producerId":"017ec2a3-880d-4ca3-9805-c32901238e38","name":"Protocollo","version":1,"enabled":true,"createdAt":"2025-01-31T10:15:00Z"}
-      {"id":"017ec2a3-880d-4ca3-9805-c32901238e39","producerId":"017ec2a3-880d-4ca3-9805-c32901238e39","name":"Firma","version":2,"enabled":false,"createdAt":"2025-02-01T08:00:00Z"}
-
 quality:
   type: SodaCL
   specification:
     checks for eservice:
       - row_count > 0
-      - missing_count(id) = 0
-  dataset: silver_eservice
-
+  dataset: eservice
 servicelevels:
-  availability:
-    percentage: 99.9
   freshness:
     threshold: 1
     unit: day

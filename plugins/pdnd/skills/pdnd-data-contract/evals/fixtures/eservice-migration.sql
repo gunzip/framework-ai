@@ -1,5 +1,5 @@
 -- V37__eservice_export.sql
--- Export giornaliero degli e-service verso il data lake.
+-- Daily export of the e-services towards the data lake.
 
 CREATE TABLE IF NOT EXISTS silver_eservice_export (
     id                   uuid         NOT NULL,
@@ -17,11 +17,11 @@ CREATE TABLE IF NOT EXISTS silver_eservice_export (
     PRIMARY KEY (id)
 );
 
-COMMENT ON COLUMN silver_eservice_export.id IS 'Identificativo dell''e-service';
-COMMENT ON COLUMN silver_eservice_export.producer_id IS 'Ente erogatore';
-COMMENT ON COLUMN silver_eservice_export.producer_mail IS 'PEC dell''ente erogatore, usata per le notifiche';
+COMMENT ON COLUMN silver_eservice_export.id IS 'E-service identifier';
+COMMENT ON COLUMN silver_eservice_export.producer_id IS 'Producing entity';
+COMMENT ON COLUMN silver_eservice_export.producer_mail IS 'PEC of the producing entity, used for notifications';
 
 CREATE INDEX IF NOT EXISTS silver_eservice_export_published_at_idx
     ON silver_eservice_export (published_at);
 
--- Nessuna partizione fisica: la tabella viene ripartita a valle da un job notturno.
+-- No physical partition: the table is split downstream by a nightly job.

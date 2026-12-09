@@ -1,86 +1,87 @@
 # framework-ai
 
-Una skill per coding agent che scrive i data contract PagoPA della PDND: i file `dc-*.yaml` che descrivono una tabella del Data Lake secondo la [specifica](https://github.com/pagopa/pdnd-data-contract-specification) e che il [lint ufficiale](https://github.com/pagopa/pdnd-data-contract-cli) deve accettare.
+A coding-agent skill that writes PagoPA PDND data contracts: the `dc-*.yaml` files describing a Data Lake table according to the [specification](https://github.com/pagopa/pdnd-data-contract-specification), which the [official lint](https://github.com/pagopa/pdnd-data-contract-cli) has to accept.
 
-L'agent non tira a indovinare. Ogni campo ha una sorgente letta — una migrazione, un'entità ORM, uno schema Avro, un altro contratto dello stesso repo — e finisce nel riepilogo come `file:riga`. Quello che le sorgenti non dicono diventa una domanda all'utente. È per questo che è una skill e non un servizio: il valore è nel contesto della codebase in cui gira.
+The agent does not guess. Every field comes from a source it read — a migration, an ORM entity, an Avro schema, another contract in the same repository — and ends up in the summary as `file:line`. What the sources cannot say becomes a question for the user. That is why this is a skill and not a service: the value lives in the codebase the agent runs in.
 
-## Come si usa
+## How it is used
 
-Dentro il repo del prodotto, con la skill installata:
+Inside the product repository, with the skill installed:
 
 ```text
-Scrivi il data contract della tabella creata da db/migration/V42__eservice_export.sql,
-salvalo in data-contracts/ e verificalo.
+Write the data contract for the table created by db/migration/V42__eservice_export.sql,
+save it under data-contracts/ and verify it.
 ```
 
-L'agent legge la migrazione e il codice che la usa, apre un giro di domande su ciò che il codice non può dire (dominio, owner, retention, quali colonne sono PII), scrive il contratto, lancia `check` e chiude con le domande ancora aperte. Se il contratto esiste già, gli si chiede di aggiornarlo o di revisionarlo: la skill verifica che rispecchi ancora lo schema reale e che esempi e Avro non siano rimasti indietro.
+The agent reads the migration and the code using it, asks one round of questions about what the code cannot say (domain, owner, retention, which columns are PII), writes the contract, runs `check` and closes with the questions still open. When the contract already exists, ask it to update or review the file: the skill verifies that it still matches the real schema and that examples and Avro have not fallen behind.
 
-## Cosa c'è dentro
+## What is in here
 
 ```text
 plugins/pdnd/
 ├── plugin.json
 └── skills/pdnd-data-contract/
-    ├── SKILL.md                  # i cinque passi: scansione, intervista, stesura, validazione, consegna
+    ├── SKILL.md                  # the five steps: scan, interview, draft, validate, deliver
     ├── references/
-    │   ├── specifica.md          # sezioni del file, campi obbligatori, tipi, vincoli
-    │   ├── governance.md         # regole PagoPA e checklist di revisione
-    │   └── esempio-minimo.yaml   # contratto conforme e commentato
-    ├── scripts/pdnd-dc.cjs       # validatore, bundle autonomo (nessuna dipendenza da installare)
-    └── evals/evals.json          # quattro casi nel formato harbor-bench di pagopa/dx
+    │   ├── spec.md               # file sections, required fields, types, constraints
+    │   ├── governance.md         # PagoPA rules and the review checklist
+    │   └── example-minimal.yaml  # a compliant, commented contract
+    ├── scripts/pdnd-dc.cjs       # validator, self-contained bundle (nothing to install)
+    └── evals/evals.json          # four cases in the harbor-bench format used by pagopa/dx
 ```
 
-## I comandi
+## The commands
 
-| Comando | Cosa fa |
+| Command | What it does |
 | --- | --- |
-| `check <file...>` | Controlla uno o più contratti e stampa i finding per gravità e area. `--json` per il dettaglio, `--strict` per trattare gli avvisi come errori. |
-| `breaking <vecchio> <file>` | Confronta due versioni e dice cosa si rompe per i consumer. `<vecchio>` è un ref git (`origin/main`) o un file `.yaml`. |
-| `doctor` | Verifica i prerequisiti: `git` e la CLI ufficiale. |
+| `check <file...>` | Checks one or more contracts and prints findings by severity and area. `--json` for the detail, `--strict` to treat warnings as errors. |
+| `breaking <old> <file>` | Compares two versions and reports what breaks for consumers. `<old>` is a git ref (`origin/main`) or a `.yaml` file. |
+| `doctor` | Reports the prerequisites: `git` and the official CLI. |
 
-`check` esce 0 quando non trova errori, 1 quando ce ne sono, 2 sui problemi d'uso. Copre campi e `pii`, partizionamento, schema Avro, esempi CSV e JSON, quality, servicelevels, server e riferimenti interni.
+`check` exits 0 with no errors, 1 with errors, 2 on usage problems. It covers fields and `pii`, partitioning, Avro schema, CSV and JSON examples, quality, servicelevels, servers and internal references.
 
-Le regole che non si leggono dal file — un contratto per tabella, gli standard dei campi, come si risponde a una revisione — stanno in `references/`.
+The rules you cannot read off the file — one contract per table, field standards, how to answer a review — live in `references/`.
 
-## Installazione
+## Install
 
-Con GitHub Copilot app, aggiungi questo repository come marketplace di plugin e installa `pdnd`:
+With the GitHub Copilot app, add this repository as a plugin marketplace and install `pdnd`:
 
 ```bash
 copilot plugin marketplace add gunzip/framework-ai
 copilot plugin install pdnd@framework-ai
 ```
 
-Per provare la skill senza installarla, copia `plugins/pdnd/skills/pdnd-data-contract/` nella cartella delle skill del tuo agent (`~/.agents/skills/` per Copilot CLI e Claude Code, `.github/skills/` per un repo).
+To try the skill without installing it, copy `plugins/pdnd/skills/pdnd-data-contract/` into your agent's skills folder (`~/.agents/skills/` for Copilot CLI and Claude Code, `.github/skills/` for a repository).
 
-Il lint ufficiale è opzionale ma consigliato. Non è su PyPI pubblico: chi ha accesso all'indice PagoPA lo installa con `pip install pdnd-data-contract-cli`, gli altri dal sorgente, con la versione fissata:
+The official lint is optional but recommended. It is not on public PyPI: whoever can reach the PagoPA index installs it with `pip install pdnd-data-contract-cli`, everyone else from source, with the version pinned:
 
 ```bash
 pip install "pdnd-data-contract-cli @ git+https://github.com/pagopa/pdnd-data-contract-cli@pdnd_datacontract_cli_v0.1.9"
 ```
 
-Poi `pdnd-data-contract-cli lint dc-<entità>.yaml`. Senza la CLI, la skill usa il validatore incluso e `doctor` te lo segnala.
+Then `pdnd-data-contract-cli lint dc-<entity>.yaml`. Without the CLI the skill relies on the bundled validator, and `doctor` tells you so.
 
-## Sviluppo
+## Development
 
-Node 24 esegue i test TypeScript senza build intermedia.
+Node 24 runs the TypeScript tests with no intermediate build.
 
 ```bash
 npm install
 npm test          # node --test test/*.test.ts
 npm run typecheck
-npm run build     # rigenera plugins/pdnd/skills/pdnd-data-contract/scripts/pdnd-dc.cjs
+npm run build     # regenerates plugins/pdnd/skills/pdnd-data-contract/scripts/pdnd-dc.cjs
+npm run build:check  # fails when the committed bundle is stale
 ```
 
-Il bundle è committato: dopo ogni modifica in `src/` va rigenerato, altrimenti la skill distribuita resta alla versione precedente.
+The bundle is committed: regenerate it after any change in `src/`, or the distributed skill keeps the previous version.
 
-Gli evals seguono il formato di [harbor-bench](https://github.com/pagopa/dx/tree/main/apps/harbor-bench) e si eseguono con quella CLI:
+The evals follow the [harbor-bench](https://github.com/pagopa/dx/tree/main/apps/harbor-bench) format and run with that CLI:
 
 ```bash
 harbor-bench convert --scan-root plugins --out .harbor --config-out .harbor/config.yaml
 harbor-bench compare plugins/pdnd/skills/pdnd-data-contract <ref> --token "$(gh auth token)"
 ```
 
-## Da dove viene
+## Where it comes from
 
-Sostituisce l'applicativo SaaS `pagopa/pdnd-ai-bb-datacontractagent`: i controlli strutturali sono gli stessi, portati in TypeScript, ma non c'è un servizio da mantenere né una chiave API da pagare, e l'agent lavora sulla codebase di chi scrive il contratto.
+It replaces the `pagopa/pdnd-ai-bb-datacontractagent` SaaS: the structural checks are the same, ported to TypeScript, with no service to maintain and no API key to pay for, and with the agent working inside the codebase of whoever writes the contract.

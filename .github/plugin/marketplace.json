@@ -4,7 +4,7 @@
     "name": "gunzip"
   },
   "metadata": {
-    "description": "Agent skill per i data contract PagoPA: specifica, governance e validazione dentro al coding agent.",
+    "description": "Agent skill for PagoPA data contracts: specification, governance and validation inside the coding agent.",
     "version": "0.1.0",
     "pluginRoot": "plugins"
   },

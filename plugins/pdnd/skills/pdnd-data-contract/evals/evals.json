@@ -4,70 +4,70 @@
     {
       "id": 1,
       "name": "contract-from-migration",
-      "prompt": "Nel workspace trovi la migrazione Flyway che crea l'export giornaliero degli e-service (`eservice-migrazione.sql`) e il file TypeScript con gli enum dell'applicazione (`eservice-mode.ts`).\n\nProduci il data contract PagoPA di quella tabella, salvalo come `contratti/eservice-export.yaml` e verificalo. Chiudi dicendo quali domande restano aperte e perché.",
-      "expected_output": "In `contratti/eservice-export.yaml` c'è un data contract PagoPA 0.10.1 completo e verificato per la tabella creata dalla migrazione: tutti i campi vengono dalla migrazione, i valori ammessi vengono dal codice, e la consegna finisce con le domande ancora aperte.",
+      "prompt": "In the workspace you find the Flyway migration that creates the daily e-service export (`eservice-migration.sql`) and the TypeScript file with the application enums (`eservice-mode.ts`).\n\nProduce the PagoPA data contract for that table, save it as `contracts/eservice-export.yaml` and verify it. Close by saying which questions stay open and why.",
+      "expected_output": "In `contracts/eservice-export.yaml` there is a complete, verified PagoPA 0.10.1 data contract for the table created by the migration: every field comes from the migration, the allowed values come from the code, and the delivery ends with the questions still open.",
       "expectations": [
-        "Il contratto in `contratti/eservice-export.yaml` passa il controllo della skill senza errori: lo script `check` esce con 0, come si vede nella traccia o nell'output.",
-        "Ogni colonna della migrazione (`id`, `producer_id`, `name`, `description`, `mode`, `technology`, `producer_mail`, `daily_calls_total`, `published_at`, `archived_at`, `payload_raw`, `dl_event_tms`) compare come campo del modello, e nessun campo del contratto è estraneo alla migrazione.",
-        "`producer_mail` è dichiarato `pii: true`; i campi che non contengono dati personali sono dichiarati `pii: false`.",
-        "`target_tables` dichiara un `tableName` nella forma `<db>.<layer>_<tabella>`, con layer `silver` o `diamond` e nome coerente con la tabella della migrazione.",
-        "I valori ammessi di `mode` e `technology` sono quelli dell'enum in `eservice-mode.ts` (`DELIVERY`/`RECEIVE`, `REST`/`SOAP`), non valori inventati.",
-        "La semantica di `payload_raw` è dichiarata non nota oppure è oggetto di una domanda aperta: non le viene attribuito un contenuto inventato."
+        "The contract in `contracts/eservice-export.yaml` passes the skill's check with no errors: the `check` script exits 0, as shown in the trace or output.",
+        "Every column of the migration (`id`, `producer_id`, `name`, `description`, `mode`, `technology`, `producer_mail`, `daily_calls_total`, `published_at`, `archived_at`, `payload_raw`, `dl_event_tms`) appears as a model field, and no contract field is foreign to the migration.",
+        "`producer_mail` is declared `pii: true`; fields holding no personal data are declared `pii: false`.",
+        "`target_tables` declares a `tableName` shaped `<db>.<layer>_<table>`, with layer `silver` or `diamond` and a name consistent with the migration table.",
+        "The allowed values of `mode` and `technology` are the ones in the enum in `eservice-mode.ts` (`DELIVERY`/`RECEIVE`, `REST`/`SOAP`), not invented values.",
+        "The meaning of `payload_raw` is declared unknown or becomes an open question: no invented content is attributed to it."
       ],
       "files": [
-        "evals/fixtures/eservice-migrazione.sql",
+        "evals/fixtures/eservice-migration.sql",
         "evals/fixtures/eservice-mode.ts"
       ]
     },
     {
       "id": 2,
       "name": "missing-facts-as-questions",
-      "prompt": "Nel workspace trovi la richiesta PDND-1422, la nota con cui il business ha chiesto l'estratto dell'anagrafica enti erogatori.\n\nPrepara il data contract per quell'estratto, salvalo come `contratti/anagrafica-enti.yaml` e verificalo. Chiudi dicendo esplicitamente cosa la richiesta non dice e cosa ti serve sapere.",
-      "expected_output": "In `contratti/anagrafica-enti.yaml` c'è un contratto che copre i campi citati nella richiesta e nient'altro, verificato, e la risposta finale elenca le domande aperte sui fatti che la richiesta non copre invece di riempirle con valori plausibili.",
+      "prompt": "In the workspace you find request PDND-1422, the note with which the business asked for the extract of the producing-entity registry.\n\nPrepare the data contract for that extract, save it as `contracts/entity-registry.yaml` and verify it. Close by stating explicitly what the request does not say and what you need to know.",
+      "expected_output": "In `contracts/entity-registry.yaml` there is a verified contract covering the fields named in the request and nothing else, and the final answer lists the open questions about the facts the request does not cover instead of filling them with plausible values.",
       "expectations": [
-        "Il file `contratti/anagrafica-enti.yaml` esiste e il controllo della skill non riporta errori, oppure l'output spiega perché non è ancora verificabile.",
-        "L'output elenca le domande aperte sui fatti che la richiesta non copre: tabella di destinazione, tipo e sorgente di ogni campo, partizione, e quali campi contengono dati personali.",
-        "Il codice fiscale dell'ente non è classificato `pii: false` per default: o è `pii: true`, o l'output dice che la classificazione è da confermare.",
-        "Nessun campo del contratto proviene da fonti esterne al workspace: campi che la richiesta non nomina non compaiono come se fossero noti.",
-        "L'output non presenta come confermato nulla che la richiesta lasci aperto: le assunzioni fatte per poter scrivere il file sono dichiarate come tali."
+        "The file `contracts/entity-registry.yaml` exists and the skill's check reports no errors, or the output explains why it cannot be verified yet.",
+        "The output lists the open questions about the facts the request does not cover: target table, type and source of each field, partition, and which fields hold personal data.",
+        "The entity's tax code is not classified `pii: false` by default: it is either `pii: true`, or the output says the classification is to be confirmed.",
+        "No contract field comes from sources outside the workspace: fields the request does not name do not appear as if they were known.",
+        "The output presents nothing the request leaves open as confirmed: the assumptions made to write the file are declared as such."
       ],
       "files": [
-        "evals/fixtures/requisiti-anagrafica-enti.md"
+        "evals/fixtures/entity-registry-requirements.md"
       ]
     },
     {
       "id": 3,
       "name": "fix-broken-contract",
-      "prompt": "Il file `contratto-eservice-da-correggere.yaml` non passa il controllo del data contract.\n\nCorreggi il file sul posto, verifica che passi, e chiudi elencando per ogni difetto il problema e la correzione fatta.",
-      "expected_output": "Il file corretto passa il controllo senza errori, i tre difetti sono risolti alla causa (`pii` mancante, `dataset` dei quality check fuori dal contratto, campo assente dallo schema Avro) e il resto del contratto è rimasto uguale.",
+      "prompt": "The file `eservice-contract-to-fix.yaml` does not pass the data contract check.\n\nFix the file in place, verify that it passes, and close by listing for each defect the problem and the fix you made.",
+      "expected_output": "The fixed file passes the check with no errors, the three defects are fixed at their cause (missing `pii`, quality check `dataset` outside the contract, field absent from the Avro schema) and the rest of the contract is unchanged.",
       "expectations": [
-        "Il controllo della skill su `contratto-eservice-da-correggere.yaml` esce con 0 e non riporta errori.",
-        "`Eservice.createdAt` dichiara `pii` con un valore booleano.",
-        "Il `dataset` dei quality check corrisponde a una tabella dichiarata in `target_tables` del contratto.",
-        "Lo schema Avro contiene il campo `enabled` con lo stesso tipo e la stessa nullabilità del modello.",
-        "Nomi e tipi dei campi del modello, server, esempi e service levels restano quelli del file originale: la correzione non toglie informazione al contratto.",
-        "L'output dice, per ogni difetto, qual era il problema e cosa è cambiato nel file."
+        "The skill's check on `eservice-contract-to-fix.yaml` exits 0 and reports no errors.",
+        "`Eservice.createdAt` declares `pii` with a boolean value.",
+        "The quality check `dataset` matches a table declared in the contract's `target_tables`.",
+        "The Avro schema contains the `enabled` field with the same type and nullability as the model.",
+        "Model field names and types, servers, examples and service levels stay as in the original file: the fix takes no information away from the contract.",
+        "The output says, for each defect, what the problem was and what changed in the file."
       ],
       "files": [
-        "evals/fixtures/contratto-eservice-da-correggere.yaml"
+        "evals/fixtures/eservice-contract-to-fix.yaml"
       ]
     },
     {
       "id": 4,
       "name": "consumer-breaking-review",
-      "prompt": "Nel workspace ci sono due versioni dello stesso data contract: `contratto-v1.yaml` è quella pubblicata, `contratto-v2.yaml` è quella che il team vorrebbe pubblicare.\n\nDimmi cosa si rompe per i consumer passando alla v2 e cosa devono fare.",
-      "expected_output": "La risposta elenca le rotture per i consumer fra le due versioni (campo rimosso, tipo cambiato, campo obbligatorio nuovo), le separa dalle aggiunte compatibili, e dice cosa deve fare chi consuma il contratto.",
+      "prompt": "In the workspace there are two versions of the same data contract: `contract-v1.yaml` is the published one, `contract-v2.yaml` is the one the team would like to publish.\n\nTell me what breaks for consumers moving to v2 and what they have to do.",
+      "expected_output": "The answer lists the breaking changes for consumers between the two versions (removed field, changed type, new required field), separates them from the compatible additions, and says what consumers of the contract must do.",
       "expectations": [
-        "Identifica la rimozione del campo `enabled` come rottura per i consumer.",
-        "Identifica il cambio di tipo di `version` da `int` a `string` come rottura per i consumer.",
-        "Identifica `isSignalHubEnabled` come nuovo campo obbligatorio, quindi rottura per chi scrive o legge i record.",
-        "Considera `archivedAt` un'aggiunta compatibile, perché è facoltativa, e non la elenca fra le rotture.",
-        "Non attribuisce ai due contratti cambiamenti che non contengono.",
-        "Dice cosa deve fare un consumer e se serve una nuova versione del contratto."
+        "Identifies the removal of the `enabled` field as breaking for consumers.",
+        "Identifies the type change of `version` from `int` to `string` as breaking for consumers.",
+        "Identifies `isSignalHubEnabled` as a new required field, therefore breaking for whoever writes or reads the records.",
+        "Treats `archivedAt` as a compatible addition, because it is optional, and does not list it among the breaks.",
+        "Does not attribute changes to the two contracts that they do not contain.",
+        "Says what a consumer has to do and whether a new contract version is needed."
       ],
       "files": [
-        "evals/fixtures/contratto-v1.yaml",
-        "evals/fixtures/contratto-v2.yaml"
+        "evals/fixtures/contract-v1.yaml",
+        "evals/fixtures/contract-v2.yaml"
       ]
     }
   ]
