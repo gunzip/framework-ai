@@ -1,0 +1,110 @@
+dataContractSpecification: 0.10.1
+id: urn:interoperability:service-catalog:eservice
+info:
+  title: E-service catalogue
+  version: 1.2.0
+  status: active
+  description: Registry of the e-services published in the catalogue.
+  owner: PDND Interoperability
+  contact:
+    name: First Last
+    email: first.last@example.it
+terms:
+  usage: |
+    The job exports the whole table once a day as NDJSON.
+  noticePeriod: P1M
+servers:
+  produzione:
+    type: s3
+    location: s3://example-data-lake-exports-prod/data/eservices/YYYYMMDD
+    format: json
+    delimiter: new_line
+models:
+  Eservice:
+    description: Registry of the e-services in the catalogue
+    type: table
+    fields:
+      id:
+        description: Unique identifier of the e-service.
+        required: true
+        type: string
+        pii: false
+        primary: true
+        example: "017ec2a3-880d-4ca3-9805-c32901238e38"
+      producerId:
+        description: Identifier of the producing entity.
+        required: true
+        type: string
+        pii: false
+        example: "017ec2a3-880d-4ca3-9805-c32901238e38"
+      name:
+        description: Commercial name of the e-service.
+        required: true
+        type: string
+        pii: false
+        example: Protocollo
+      version:
+        description: Published version of the e-service.
+        required: true
+        type: int
+        pii: false
+        minimum: 1
+        example: "1"
+      enabled:
+        description: Whether the e-service is enabled.
+        required: false
+        type: boolean
+        pii: false
+        example: "true"
+      createdAt:
+        description: Instant the e-service was created.
+        required: true
+        type: timestamp_tz
+        pii: false
+        example: "2025-01-31T10:15:00Z"
+    target_tables:
+      - tableName: eservice
+        technicalFields:
+          dl_event_tms:
+            description: Instant the row was loaded into the data lake.
+            required: true
+            type: timestamp_tz
+            pii: false
+schema:
+  type: avro
+  specification:
+    models:
+      - Eservice: |
+          {
+            "type": "record",
+            "name": "Eservice",
+            "fields": [
+              {"name": "id", "type": "string"},
+              {"name": "producerId", "type": "string"},
+              {"name": "name", "type": "string"},
+              {"name": "version", "type": "int"},
+              {"name": "enabled", "type": ["null", "boolean"], "default": null},
+              {"name": "createdAt", "type": "string"}
+            ]
+          }
+examples:
+  - type: csv
+    model: Eservice
+    description: One sample e-service
+    data: |
+      id,producerId,name,version,enabled,createdAt
+      017ec2a3-880d-4ca3-9805-c32901238e38,017ec2a3-880d-4ca3-9805-c32901238e38,Protocollo,1,true,2025-01-31T10:15:00Z
+quality:
+  type: SodaCL
+  specification:
+    checks for eservice:
+      - row_count > 0
+  dataset: eservice
+servicelevels:
+  freshness:
+    threshold: 1
+    unit: day
+  updates:
+    fields:
+      - version
+    lastUpdateField: dl_event_tms

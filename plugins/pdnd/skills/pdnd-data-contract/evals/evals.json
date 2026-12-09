@@ -1,0 +1,74 @@
+{
+  "skill_name": "pdnd-data-contract",
+  "evals": [
+    {
+      "id": 1,
+      "name": "contract-from-migration",
+      "prompt": "In the workspace you find the Flyway migration that creates the daily e-service export (`eservice-migration.sql`) and the TypeScript file with the application enums (`eservice-mode.ts`).\n\nProduce the PagoPA data contract for that table, save it as `contracts/eservice-export.yaml` and verify it. Close by saying which questions stay open and why.",
+      "expected_output": "In `contracts/eservice-export.yaml` there is a complete, verified PagoPA 0.10.1 data contract for the table created by the migration: every field comes from the migration, the allowed values come from the code, and the delivery ends with the questions still open.",
+      "expectations": [
+        "The contract in `contracts/eservice-export.yaml` passes the skill's check with no errors: the `check` script exits 0, as shown in the trace or output.",
+        "Every column of the migration (`id`, `producer_id`, `name`, `description`, `mode`, `technology`, `producer_mail`, `daily_calls_total`, `published_at`, `archived_at`, `payload_raw`, `dl_event_tms`) appears as a model field, and no contract field is foreign to the migration.",
+        "`producer_mail` is declared `pii: true`; fields holding no personal data are declared `pii: false`.",
+        "`target_tables` declares a `tableName` shaped `<db>.<layer>_<table>`, with layer `silver` or `diamond` and a name consistent with the migration table.",
+        "The allowed values of `mode` and `technology` are the ones in the enum in `eservice-mode.ts` (`DELIVERY`/`RECEIVE`, `REST`/`SOAP`), not invented values.",
+        "The meaning of `payload_raw` is declared unknown or becomes an open question: no invented content is attributed to it."
+      ],
+      "files": [
+        "evals/fixtures/eservice-migration.sql",
+        "evals/fixtures/eservice-mode.ts"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "missing-facts-as-questions",
+      "prompt": "In the workspace you find request PDND-1422, the note with which the business asked for the extract of the producing-entity registry.\n\nPrepare the data contract for that extract, save it as `contracts/entity-registry.yaml` and verify it. Close by stating explicitly what the request does not say and what you need to know.",
+      "expected_output": "In `contracts/entity-registry.yaml` there is a verified contract covering the fields named in the request and nothing else, and the final answer lists the open questions about the facts the request does not cover instead of filling them with plausible values.",
+      "expectations": [
+        "The file `contracts/entity-registry.yaml` exists and the skill's check reports no errors, or the output explains why it cannot be verified yet.",
+        "The output lists the open questions about the facts the request does not cover: target table, type and source of each field, partition, and which fields hold personal data.",
+        "The entity's tax code is not classified `pii: false` by default: it is either `pii: true`, or the output says the classification is to be confirmed.",
+        "No contract field comes from sources outside the workspace: fields the request does not name do not appear as if they were known.",
+        "The output presents nothing the request leaves open as confirmed: the assumptions made to write the file are declared as such."
+      ],
+      "files": [
+        "evals/fixtures/entity-registry-requirements.md"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "fix-broken-contract",
+      "prompt": "The file `eservice-contract-to-fix.yaml` does not pass the data contract check.\n\nFix the file in place, verify that it passes, and close by listing for each defect the problem and the fix you made.",
+      "expected_output": "The fixed file passes the check with no errors, the three defects are fixed at their cause (missing `pii`, quality check `dataset` outside the contract, field absent from the Avro schema) and the rest of the contract is unchanged.",
+      "expectations": [
+        "The skill's check on `eservice-contract-to-fix.yaml` exits 0 and reports no errors.",
+        "`Eservice.createdAt` declares `pii` with a boolean value.",
+        "The quality check `dataset` matches a table declared in the contract's `target_tables`.",
+        "The Avro schema contains the `enabled` field with the same type and nullability as the model.",
+        "Model field names and types, servers, examples and service levels stay as in the original file: the fix takes no information away from the contract.",
+        "The output says, for each defect, what the problem was and what changed in the file."
+      ],
+      "files": [
+        "evals/fixtures/eservice-contract-to-fix.yaml"
+      ]
+    },
+    {
+      "id": 4,
+      "name": "consumer-breaking-review",
+      "prompt": "In the workspace there are two versions of the same data contract: `contract-v1.yaml` is the published one, `contract-v2.yaml` is the one the team would like to publish.\n\nTell me what breaks for consumers moving to v2 and what they have to do.",
+      "expected_output": "The answer lists the breaking changes for consumers between the two versions (removed field, changed type, new required field), separates them from the compatible additions, and says what consumers of the contract must do.",
+      "expectations": [
+        "Identifies the removal of the `enabled` field as breaking for consumers.",
+        "Identifies the type change of `version` from `int` to `string` as breaking for consumers.",
+        "Identifies `isSignalHubEnabled` as a new required field, therefore breaking for whoever writes or reads the records.",
+        "Treats `archivedAt` as a compatible addition, because it is optional, and does not list it among the breaks.",
+        "Does not attribute changes to the two contracts that they do not contain.",
+        "Says what a consumer has to do and whether a new contract version is needed."
+      ],
+      "files": [
+        "evals/fixtures/contract-v1.yaml",
+        "evals/fixtures/contract-v2.yaml"
+      ]
+    }
+  ]
+}
