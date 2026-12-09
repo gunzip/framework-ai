@@ -1,0 +1,74 @@
+{
+  "skill_name": "pdnd-data-contract",
+  "evals": [
+    {
+      "id": 1,
+      "name": "contract-from-migration",
+      "prompt": "Nel workspace trovi la migrazione Flyway che crea l'export giornaliero degli e-service (`eservice-migrazione.sql`) e il file TypeScript con gli enum dell'applicazione (`eservice-mode.ts`).\n\nProduci il data contract PagoPA di quella tabella, salvalo come `contratti/eservice-export.yaml` e verificalo. Chiudi dicendo quali domande restano aperte e perché.",
+      "expected_output": "In `contratti/eservice-export.yaml` c'è un data contract PagoPA 0.10.1 completo e verificato per la tabella creata dalla migrazione: tutti i campi vengono dalla migrazione, i valori ammessi vengono dal codice, e la consegna finisce con le domande ancora aperte.",
+      "expectations": [
+        "Il contratto in `contratti/eservice-export.yaml` passa il controllo della skill senza errori: lo script `check` esce con 0, come si vede nella traccia o nell'output.",
+        "Ogni colonna della migrazione (`id`, `producer_id`, `name`, `description`, `mode`, `technology`, `producer_mail`, `daily_calls_total`, `published_at`, `archived_at`, `payload_raw`, `dl_event_tms`) compare come campo del modello, e nessun campo del contratto è estraneo alla migrazione.",
+        "`producer_mail` è dichiarato `pii: true`; i campi che non contengono dati personali sono dichiarati `pii: false`.",
+        "`target_tables` dichiara un `tableName` nella forma `<db>.<layer>_<tabella>`, con layer `silver` o `diamond` e nome coerente con la tabella della migrazione.",
+        "I valori ammessi di `mode` e `technology` sono quelli dell'enum in `eservice-mode.ts` (`DELIVERY`/`RECEIVE`, `REST`/`SOAP`), non valori inventati.",
+        "La semantica di `payload_raw` è dichiarata non nota oppure è oggetto di una domanda aperta: non le viene attribuito un contenuto inventato."
+      ],
+      "files": [
+        "evals/fixtures/eservice-migrazione.sql",
+        "evals/fixtures/eservice-mode.ts"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "missing-facts-as-questions",
+      "prompt": "Nel workspace trovi la richiesta PDND-1422, la nota con cui il business ha chiesto l'estratto dell'anagrafica enti erogatori.\n\nPrepara il data contract per quell'estratto, salvalo come `contratti/anagrafica-enti.yaml` e verificalo. Chiudi dicendo esplicitamente cosa la richiesta non dice e cosa ti serve sapere.",
+      "expected_output": "In `contratti/anagrafica-enti.yaml` c'è un contratto che copre i campi citati nella richiesta e nient'altro, verificato, e la risposta finale elenca le domande aperte sui fatti che la richiesta non copre invece di riempirle con valori plausibili.",
+      "expectations": [
+        "Il file `contratti/anagrafica-enti.yaml` esiste e il controllo della skill non riporta errori, oppure l'output spiega perché non è ancora verificabile.",
+        "L'output elenca le domande aperte sui fatti che la richiesta non copre: tabella di destinazione, tipo e sorgente di ogni campo, partizione, e quali campi contengono dati personali.",
+        "Il codice fiscale dell'ente non è classificato `pii: false` per default: o è `pii: true`, o l'output dice che la classificazione è da confermare.",
+        "Nessun campo del contratto proviene da fonti esterne al workspace: campi che la richiesta non nomina non compaiono come se fossero noti.",
+        "L'output non presenta come confermato nulla che la richiesta lasci aperto: le assunzioni fatte per poter scrivere il file sono dichiarate come tali."
+      ],
+      "files": [
+        "evals/fixtures/requisiti-anagrafica-enti.md"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "fix-broken-contract",
+      "prompt": "Il file `contratto-eservice-da-correggere.yaml` non passa il controllo del data contract.\n\nCorreggi il file sul posto, verifica che passi, e chiudi elencando per ogni difetto il problema e la correzione fatta.",
+      "expected_output": "Il file corretto passa il controllo senza errori, i tre difetti sono risolti alla causa (`pii` mancante, `dataset` dei quality check fuori dal contratto, campo assente dallo schema Avro) e il resto del contratto è rimasto uguale.",
+      "expectations": [
+        "Il controllo della skill su `contratto-eservice-da-correggere.yaml` esce con 0 e non riporta errori.",
+        "`Eservice.createdAt` dichiara `pii` con un valore booleano.",
+        "Il `dataset` dei quality check corrisponde a una tabella dichiarata in `target_tables` del contratto.",
+        "Lo schema Avro contiene il campo `enabled` con lo stesso tipo e la stessa nullabilità del modello.",
+        "Nomi e tipi dei campi del modello, server, esempi e service levels restano quelli del file originale: la correzione non toglie informazione al contratto.",
+        "L'output dice, per ogni difetto, qual era il problema e cosa è cambiato nel file."
+      ],
+      "files": [
+        "evals/fixtures/contratto-eservice-da-correggere.yaml"
+      ]
+    },
+    {
+      "id": 4,
+      "name": "consumer-breaking-review",
+      "prompt": "Nel workspace ci sono due versioni dello stesso data contract: `contratto-v1.yaml` è quella pubblicata, `contratto-v2.yaml` è quella che il team vorrebbe pubblicare.\n\nDimmi cosa si rompe per i consumer passando alla v2 e cosa devono fare.",
+      "expected_output": "La risposta elenca le rotture per i consumer fra le due versioni (campo rimosso, tipo cambiato, campo obbligatorio nuovo), le separa dalle aggiunte compatibili, e dice cosa deve fare chi consuma il contratto.",
+      "expectations": [
+        "Identifica la rimozione del campo `enabled` come rottura per i consumer.",
+        "Identifica il cambio di tipo di `version` da `int` a `string` come rottura per i consumer.",
+        "Identifica `isSignalHubEnabled` come nuovo campo obbligatorio, quindi rottura per chi scrive o legge i record.",
+        "Considera `archivedAt` un'aggiunta compatibile, perché è facoltativa, e non la elenca fra le rotture.",
+        "Non attribuisce ai due contratti cambiamenti che non contengono.",
+        "Dice cosa deve fare un consumer e se serve una nuova versione del contratto."
+      ],
+      "files": [
+        "evals/fixtures/contratto-v1.yaml",
+        "evals/fixtures/contratto-v2.yaml"
+      ]
+    }
+  ]
+}

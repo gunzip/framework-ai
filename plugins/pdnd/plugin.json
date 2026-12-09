@@ -1,0 +1,9 @@
+{
+  "name": "pdnd",
+  "version": "0.1.0",
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "description": "Skill per produrre i data contract PagoPA della PDND con il proprio coding agent",
+  "author": { "name": "gunzip" },
+  "repository": "https://github.com/gunzip/framework-ai",
+  "keywords": ["pdnd", "data contract", "interoperability", "pagopa"]
+}

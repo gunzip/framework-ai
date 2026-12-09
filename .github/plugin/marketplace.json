@@ -1,0 +1,17 @@
+{
+  "name": "framework-ai",
+  "owner": {
+    "name": "gunzip"
+  },
+  "metadata": {
+    "description": "Agent skill per i data contract PagoPA: specifica, governance e validazione dentro al coding agent.",
+    "version": "0.1.0",
+    "pluginRoot": "plugins"
+  },
+  "plugins": [
+    {
+      "name": "pdnd",
+      "source": "pdnd"
+    }
+  ]
+}
