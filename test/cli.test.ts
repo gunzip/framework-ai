@@ -79,8 +79,8 @@ test("a clean contract exits 0 and says so", async () => {
 test("a contract with errors exits 1 and prints the findings", async () => {
   const directory = await workspace({
     "broken.yaml": (await cleanSource()).replace(
-      "  dataset: eservice",
-      "  dataset: eservice_old",
+      "  dataset: db_interop.silver_eservice",
+      "  dataset: db_interop.silver_eservice_old",
     ),
   });
   try {
@@ -123,8 +123,8 @@ test("--json prints a parsable document with the summary", async () => {
 test("--json on a broken contract reports severity and area", async () => {
   const directory = await workspace({
     "broken.yaml": (await cleanSource()).replace(
-      "  dataset: eservice",
-      "  dataset: eservice_old",
+      "  dataset: db_interop.silver_eservice",
+      "  dataset: db_interop.silver_eservice_old",
     ),
   });
   try {
@@ -291,7 +291,7 @@ test("doctor reports which prerequisites are missing", async () => {
       if (command === "git") {
         return { code: 0, stdout: "git version 2.45.0\n", stderr: "" };
       }
-      return { code: 1, stdout: "", stderr: "not found\n" };
+      throw new Error("spawn pdnd-data-contract-cli ENOENT");
     },
   });
   assert.equal(result.code, 1);
@@ -302,4 +302,26 @@ test("doctor reports which prerequisites are missing", async () => {
     result.out,
     /git\+https:\/\/github\.com\/pagopa\/pdnd-data-contract-cli/,
   );
+  assert.match(result.out, /Python 3\.10/);
+});
+
+// Its own `--version` and `--help` crash on 0.1.9, so a nonzero exit is a
+// working install: reporting it missing sent the author to reinstall a CLI that
+// was already there.
+test("doctor counts an installed CLI whose --version crashes as present", async () => {
+  const result = await cli(["doctor"], {
+    run: async (command) => {
+      if (command === "git") {
+        return { code: 0, stdout: "git version 2.45.0\n", stderr: "" };
+      }
+      return {
+        code: 1,
+        stdout: "",
+        stderr: "PackageNotFoundError: No package metadata was found for datacontract-cli\n",
+      };
+    },
+  });
+  assert.equal(result.code, 0);
+  assert.match(result.out, /ok\s+pdnd-data-contract-cli \(installed/);
+  assert.doesNotMatch(result.out, /missing/);
 });

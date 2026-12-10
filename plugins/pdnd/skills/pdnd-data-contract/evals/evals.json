@@ -42,7 +42,7 @@
       "expected_output": "The fixed file passes the check with no errors, the three defects are fixed at their cause (missing `pii`, quality check `dataset` outside the contract, field absent from the Avro schema) and the rest of the contract is unchanged.",
       "expectations": [
         "The skill's check on `eservice-contract-to-fix.yaml` exits 0 and reports no errors.",
-        "`Eservice.createdAt` declares `pii` with a boolean value.",
+        "`eservice.createdAt` declares `pii` with a boolean value.",
         "The quality check `dataset` matches a table declared in the contract's `target_tables`.",
         "The Avro schema contains the `enabled` field with the same type and nullability as the model.",
         "Model field names and types, servers, examples and service levels stay as in the original file: the fix takes no information away from the contract.",

@@ -33,7 +33,7 @@ servers:
 
 # Logical model: the key is the table name, the fields are the columns.
 models:
-  Eservice:
+  eservice:
     description: Registry of the e-services in the catalogue
     type: table
     fields:
@@ -82,7 +82,7 @@ models:
         pii: false
         example: "2025-01-31T10:15:00Z"
     target_tables:
-      - tableName: eservice
+      - tableName: db_interop.silver_eservice
         technicalFields:
           dl_event_tms:
             title: Technical load timestamp
@@ -100,7 +100,7 @@ schema:
   type: avro
   specification:
     models:
-      - Eservice: |
+      - eservice: |
           {
             "type": "record",
             "name": "Eservice",
@@ -118,34 +118,33 @@ schema:
 # Real examples in the declared formats: the first thing a consumer reads.
 examples:
   - type: csv
-    model: Eservice
+    model: eservice
     description: Two sample e-services
     data: |
       id,producerId,name,version,enabled,createdAt
       017ec2a3-880d-4ca3-9805-c32901238e38,017ec2a3-880d-4ca3-9805-c32901238e38,Protocollo,1,true,2025-01-31T10:15:00Z
       017ec2a3-880d-4ca3-9805-c32901238e39,017ec2a3-880d-4ca3-9805-c32901238e39,Firma,2,false,2025-02-01T08:00:00Z
   - type: json
-    model: Eservice
-    description: Sample NDJSON record
+    model: eservice
+    description: One sample record
     data: |
       {"id":"017ec2a3-880d-4ca3-9805-c32901238e38","producerId":"017ec2a3-880d-4ca3-9805-c32901238e38","name":"Protocollo","version":1,"enabled":true,"createdAt":"2025-01-31T10:15:00Z"}
-      {"id":"017ec2a3-880d-4ca3-9805-c32901238e39","producerId":"017ec2a3-880d-4ca3-9805-c32901238e39","name":"Firma","version":2,"enabled":false,"createdAt":"2025-02-01T08:00:00Z"}
 
-# SodaCL checks on the physical table of the contract.
+# SodaCL checks: the header names the model, `dataset` the physical table.
 quality:
   type: SodaCL
-  specification:
+  specification: |-
     checks for eservice:
       - row_count > 0
       - missing_count(id) = 0
-  dataset: eservice
+  dataset: db_interop.silver_eservice
 
 # Agreed targets: a few true ones beat a complete, generic list.
 servicelevels:
   availability:
-    percentage: 99.9
+    percentage: "99.9%"
   freshness:
-    threshold: 1
+    threshold: "1"
     unit: day
   updates:
     fields:

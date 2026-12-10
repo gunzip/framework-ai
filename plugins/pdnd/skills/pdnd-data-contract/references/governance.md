@@ -10,7 +10,9 @@ Organisation rules the structural check does not cover, plus the checklist to ap
 
 **Technical fields are peers of logical fields.** The `technicalFields` of `target_tables` are top-level columns of the physical table, not nested fields of a logical one. Write them in the same shape as a model field, and use them like any other in partitioning, service levels and quality examples. When you list "every column", merge `fields` and `technicalFields`.
 
-**References stay inside the contract.** `quality.dataset` is one of the contract's tables and `examples[].model` one of its models. A value pointing outside describes a table the contract does not declare.
+**References stay inside the contract.** `quality.dataset` is one of the contract's tables and `examples[].model` one of its models. A value pointing outside describes a table the contract does not declare. The name after `checks for` is a **model**, not a table: the official lint resolves it against `models`, so `checks for silver_eservice` fails where `dataset: db_interop.silver_eservice` succeeds.
+
+**A JSON example holds one object.** The official lint parses `examples[].data` of kind `json` as a single document and reads its keys, so an array or one record per line fails there. Several records belong in a `csv` example. `servers[].format: json` with `delimiter: new_line` describes how the data travels, not how the example is written.
 
 **Names.** File `dc-<entity>.yaml` in kebab-case. `id` as `urn:domain:subdomain:entity`, all kebab-case. `tableName` as `<db>.<layer>_<table>`, with `layer` among `gold`, `silver`, `bronze` and `diamond`.
 
@@ -36,9 +38,10 @@ Walk the checklist in order and note, for each item, whether it holds or what is
 - a contract field that does not exist in the real schema, or a column that exists in the schema and is missing from the contract;
 - a type that does not match the column, or a constraint applied to a type that does not admit it (lengths on a number, minimums on a string);
 - `id` or `tableName` outside their pattern;
-- `quality.dataset` or `examples[].model` pointing outside the contract;
+- `quality.dataset` or `examples[].model` pointing outside the contract, or a `checks for` header naming something that is not a model;
 - `partitionBy`, `timestampField`, `lastUpdateField`, the `updates` and `deletes` fields naming columns that do not exist;
 - Avro disagreeing with the fields, or examples violating the declared type;
+- a JSON example that is not one object, or a CSV example missing the records the JSON one cannot carry;
 - `pii: true` with `classification: public`;
 - more than one `target_tables`, or a field with no source.
 

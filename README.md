@@ -53,13 +53,13 @@ copilot plugin install pdnd@framework-ai
 
 To try the skill without installing it, copy `plugins/pdnd/skills/pdnd-data-contract/` into your agent's skills folder (`~/.agents/skills/` for Copilot CLI and Claude Code, `.github/skills/` for a repository).
 
-The official lint is optional but recommended. It is not on public PyPI: whoever can reach the PagoPA index installs it with `pip install pdnd-data-contract-cli`, everyone else from source, with the version pinned:
+The official lint is optional but recommended. It is not on public PyPI, so whoever can reach the PagoPA index installs it with `pip install pdnd-data-contract-cli`; everyone else from source, with the version pinned. Either way it needs Python 3.10 or newer, and `uv tool install --python 3.12` covers machines whose system Python is older:
 
 ```bash
 pip install "pdnd-data-contract-cli @ git+https://github.com/pagopa/pdnd-data-contract-cli@pdnd_datacontract_cli_v0.1.9"
 ```
 
-Then `pdnd-data-contract-cli lint dc-<entity>.yaml`. Without the CLI the skill relies on the bundled validator, and `doctor` tells you so.
+Then `pdnd-data-contract-cli lint dc-<entity>.yaml`. On 0.1.9 `--version` and `--help` exit 1 with a traceback while `lint` works, so use a lint to confirm the install. Without the CLI the skill relies on the bundled validator, and `doctor` tells you so.
 
 ## Development
 

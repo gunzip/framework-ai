@@ -49,7 +49,7 @@ An `api` server needs `location` (the base URL) and, when present, the authentic
 
 ## Model
 
-The map key is the model name and matches the logical table name. Fields: `type` (`table` by default, or `view`, `object`), `description`, `title`, `fields`, `config`.
+The map key is the model name and matches the logical table name: name it after the table without the database prefix, `silver_eservice` for `db_interop.silver_eservice`, so `checks for` and `dataset` stay readable and distinct (see Quality). Fields: `type` (`table` by default, or `view`, `object`), `description`, `title`, `fields`, `config`.
 
 `target_tables` (a list of objects with a required `tableName`) describes the physical table:
 
@@ -104,31 +104,38 @@ schema:
   type: avro          # the only supported value
   specification:
     models:
-      - Eservice: |-
-          {"type": "record", "name": "Eservice", "namespace": "...", "fields": [...]}
+      - silver_eservice: |-
+          {"type": "record", "name": "SilverEservice", "namespace": "...", "fields": [...]}
 ```
 
-One entry per model, key equal to the model name. The JSON must agree with the fields: same names, compatible types (`string`, `int`, `long`, `boolean`, `double`, ...), `["null", "T"]` with `"default": null` for fields that are not `required`.
+One entry per model, key equal to the model name. The record `name` inside the JSON is independent of that key and convention has it PascalCase, so the model `eservice` carries `"name": "Eservice"`. The JSON must agree with the fields: same names, compatible types (`string`, `int`, `long`, `boolean`, `double`, ...), `["null", "T"]` with `"default": null` for fields that are not `required`.
 
 ## Examples
 
 Every entry has `type` (`csv`, `json`, `yaml`, `custom`), `model` (a model of the contract) and `data`. `description` is optional.
 
 - `csv`: the first row is the header with the column names, every following row has the same number of values.
-- `json`: either a JSON array or NDJSON with one object per line; the keys must exist in the model fields and the values must match the declared type.
+- `json`: one JSON object, not a list and not one object per line; the keys must exist in the model fields and the values must match the declared type. The official lint parses `data` with `json.loads` and calls `.keys()` on the result, so an array fails with `'list' object has no attribute 'keys'` and NDJSON with `Extra data: line 2 column 1`. To show several records, add a `csv` example; `servers[].format: json` with `delimiter: new_line` describes the delivery and says nothing about the shape of an example.
 - `yaml`: a YAML document with the same key-to-model correspondence.
 
 Examples are what consumers read first and what the check compares against the fields: regenerate them when the schema changes, never leave them behind.
 
 ## Quality
 
-`type: SodaCL` with a `specification` holding the text of a `checks.yml`, plus a `dataset` naming the table the checks run on. `dataset` is the physical table of the contract (`target_tables[].tableName`); any other value points the checks at a table the contract does not describe.
+`type: SodaCL` with a `specification` holding the text of a `checks.yml`, plus a `dataset` naming the table the checks run on. `specification` is a **string**, written as a block scalar: the published `datacontract.schema.json` declares it `oneOf: [string]`, so a YAML map of checks fails validation with `data.quality.specification must be valid exactly by one definition`. `dataset` is the physical table of the contract (`target_tables[].tableName`); any other value points the checks at a table the contract does not describe.
+
+The name after `checks for` is not that dataset: the official lint resolves it against the **model names** of the contract and rejects the file when it finds none (`unknown model '<name>'`). A physical table that starts with the database (`db_interop.silver_eservice`) is therefore never a valid header, and neither is a table declared only under `target_tables`. The two names stay distinct: the header addresses a model, `dataset` addresses a table.
 
 ```yaml
+models:
+  silver_eservice:
+    # ...
+    target_tables:
+      - tableName: db_interop.silver_eservice
 quality:
   type: SodaCL
   specification: |-
-    checks for db_interop.silver_eservice:
+    checks for silver_eservice:
       - row_count > 0
       - missing_count(id) = 0
   dataset: db_interop.silver_eservice
