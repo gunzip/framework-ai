@@ -20,7 +20,7 @@ servers:
     format: json
     delimiter: new_line
 models:
-  Eservice:
+  eservice:
     description: Registry of the e-services in the catalogue
     type: table
     fields:
@@ -68,7 +68,7 @@ models:
         pii: false
         example: "2025-01-31T10:15:00Z"
     target_tables:
-      - tableName: eservice
+      - tableName: db_interop.silver_eservice
         technicalFields:
           dl_event_tms:
             description: Instant the row was loaded into the data lake.
@@ -79,7 +79,7 @@ schema:
   type: avro
   specification:
     models:
-      - Eservice: |
+      - eservice: |
           {
             "type": "record",
             "name": "Eservice",
@@ -95,20 +95,20 @@ schema:
           }
 examples:
   - type: csv
-    model: Eservice
+    model: eservice
     description: One sample e-service
     data: |
       id,producerId,name,version,isSignalHubEnabled,archivedAt,createdAt
       017ec2a3-880d-4ca3-9805-c32901238e38,017ec2a3-880d-4ca3-9805-c32901238e38,Protocollo,1,false,,2025-01-31T10:15:00Z
 quality:
   type: SodaCL
-  specification:
+  specification: |-
     checks for eservice:
       - row_count > 0
-  dataset: eservice
+  dataset: db_interop.silver_eservice
 servicelevels:
   freshness:
-    threshold: 1
+    threshold: "1"
     unit: day
   updates:
     fields:

@@ -9,6 +9,9 @@ interface Prerequisite {
   command: string;
   args: string[];
   hint: string;
+  // The official CLI's own `--version` and `--help` crash on 0.1.9, so a nonzero
+  // exit still means it is installed: only a failure to spawn means missing.
+  installedEvenWhenFailing?: boolean;
 }
 
 const PREREQUISITES: Prerequisite[] = [
@@ -23,6 +26,7 @@ const PREREQUISITES: Prerequisite[] = [
     command: PDND_CLI,
     args: ["--version"],
     hint: `Install the official CLI: ${INSTALL_HINT}.`,
+    installedEvenWhenFailing: true,
   },
 ];
 
@@ -31,11 +35,25 @@ export async function runDoctor(io: CliIo, runner: CommandRunner): Promise<numbe
   let missing = 0;
 
   for (const prerequisite of PREREQUISITES) {
-    const result = await probe(prerequisite, runner);
-    if (result.code === 0) {
-      io.out(`  ok       ${prerequisite.label} ${result.stdout.trim()}`.trimEnd() + "\n");
+    const probe = await probeRun(prerequisite, runner);
+
+    if (!probe.spawned) {
+      missing += 1;
+      io.out(`  missing  ${prerequisite.label}\n`);
+      io.out(`           ${prerequisite.hint}\n`);
       continue;
     }
+
+    if (probe.result.code === 0) {
+      io.out(`  ok       ${prerequisite.label} ${probe.result.stdout.trim()}`.trimEnd() + "\n");
+      continue;
+    }
+
+    if (prerequisite.installedEvenWhenFailing) {
+      io.out(`  ok       ${prerequisite.label} (installed; \`${prerequisite.args.join(" ")}\` exits ${probe.result.code}, so the version is unknown)\n`);
+      continue;
+    }
+
     missing += 1;
     io.out(`  missing  ${prerequisite.label}\n`);
     io.out(`           ${prerequisite.hint}\n`);
@@ -51,13 +69,15 @@ export async function runDoctor(io: CliIo, runner: CommandRunner): Promise<numbe
   return 1;
 }
 
-async function probe(
+// A command that cannot be spawned means the prerequisite is missing, not that
+// it is broken: the caller separates the two.
+async function probeRun(
   prerequisite: Prerequisite,
   runner: CommandRunner,
-): Promise<CommandResult> {
+): Promise<{ spawned: boolean; result: CommandResult }> {
   try {
-    return await runner.run(prerequisite.command, prerequisite.args);
+    return { spawned: true, result: await runner.run(prerequisite.command, prerequisite.args) };
   } catch {
-    return { code: 127, stdout: "", stderr: "not found" };
+    return { spawned: false, result: { code: 127, stdout: "", stderr: "not found" } };
   }
 }

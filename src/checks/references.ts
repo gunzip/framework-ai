@@ -70,6 +70,56 @@ function serviceLevelReferences(contract: Contract): ServiceLevelReference[] {
   return references;
 }
 
+// The official lint resolves the table of a SodaCL block against the *model*
+// names of the contract (`unknown model '<name>'`), while `dataset` names the
+// physical table. A header carrying the physical table, database prefix
+// included, passes nothing but the local check.
+export function checkQualitySpecification(contract: Contract): Finding[] {
+  const quality = asObject(contract.quality);
+  const specification = quality.specification;
+  if (specification === undefined || typeof specification === "string") return [];
+
+  return [
+    finding(
+      "error",
+      "quality",
+      "Quality specification is not a string",
+      "`quality.specification` is not a string: the published `datacontract.schema.json` declares it `oneOf: [string]`, so a YAML map of checks fails validation with `data.quality.specification must be valid exactly by one definition`, before any check runs. Write the SodaCL as a block scalar:\n\n  specification: |-\n    checks for <model>:\n      - row_count > 0",
+    ),
+  ];
+}
+
+export function checkQualityChecksFor(contract: Contract): Finding[] {
+  const names = checksForNames(asObject(contract.quality).specification);
+  const models = Object.keys(contractModels(contract));
+  if (names.length === 0 || models.length === 0) return [];
+
+  const unknown = names.filter((name) => !models.includes(name));
+  if (unknown.length === 0) return [];
+
+  return [
+    finding(
+      "error",
+      "quality",
+      "Quality check header naming no model",
+      `The specification runs \`checks for ${joinList(unknown)}\`, which ${unknown.length === 1 ? "is not a model" : "are not models"} of the contract (${joinList(models)}). The official lint resolves that name against \`models\`, so it must be the model the checks run on, not the physical table: \`dataset\` keeps naming the table.`,
+    ),
+  ];
+}
+
+// The SodaCL text arrives either as a block string or already parsed as a map,
+// whose keys are the `checks for ...` lines.
+function checksForNames(specification: unknown): string[] {
+  const text =
+    typeof specification === "string"
+      ? specification
+      : Array.isArray(specification)
+        ? specification.map((item) => String(item)).join("\n")
+        : Object.keys(asObject(specification)).join("\n");
+
+  return [...text.matchAll(/^[ \t]*checks for[ \t]+([^\s:[]+)/gm)].map((match) => match[1]!);
+}
+
 function physicalTables(contract: Contract): string[] {
   return Object.values(contractModels(contract)).flatMap((model) =>
     asArray(asObject(model).target_tables)

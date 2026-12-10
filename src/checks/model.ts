@@ -109,6 +109,31 @@ export function checkTargetTables(contract: Contract): Finding[] {
   ];
 }
 
+// The published schema fixes the shape of a target table:
+// `^[a-zA-Z0-9_]+\.(gold|silver|bronze|diamond)_[a-zA-Z0-9_]+$`. A bare name
+// passes every local check and fails validation before the linters run.
+const TABLE_NAME = /^[a-zA-Z0-9_]+\.(gold|silver|bronze|diamond)_[a-zA-Z0-9_]+$/;
+
+export function checkTableNames(contract: Contract): Finding[] {
+  const offenders: string[] = [];
+  for (const [modelName, model] of Object.entries(contractModels(contract))) {
+    for (const table of asArray(asObject(model).target_tables)) {
+      const name = String(asObject(table).tableName ?? "");
+      if (name && !TABLE_NAME.test(name)) offenders.push(`\`${modelName}\` → \`${name}\``);
+    }
+  }
+  if (offenders.length === 0) return [];
+
+  return [
+    finding(
+      "error",
+      "target_tables",
+      "Table name outside `<db>.<layer>_<table>`",
+      `${joinList(offenders)} ${offenders.length === 1 ? "is not" : "are not"} shaped \`<db>.<layer>_<table>\`, with \`layer\` among \`gold\`, \`silver\`, \`bronze\`, \`diamond\`. \`tableName\` must match \`^[a-zA-Z0-9_]+\\.(gold|silver|bronze|diamond)_[a-zA-Z0-9_]+$\` in the published schema, so a bare name fails the official lint. Write \`db_interop.silver_eservice\`, and keep the model key without the prefix.`,
+    ),
+  ];
+}
+
 export function checkFieldLabels(contract: Contract): Finding[] {
   const fields: string[] = [];
 

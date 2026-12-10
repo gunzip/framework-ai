@@ -43,13 +43,19 @@ It checks fields, partitioning, Avro schema, examples, quality and servicelevels
 pdnd-data-contract-cli lint dc-<entity>.yaml
 ```
 
-The official CLI is not on public PyPI: install it from the PagoPA index (`pip install pdnd-data-contract-cli`) or from source, with the version pinned:
+The official CLI is not on public PyPI, and it needs Python 3.10 or newer. From the PagoPA index: `pip install pdnd-data-contract-cli`. From source, with the version pinned:
 
 ```bash
 pip install "pdnd-data-contract-cli @ git+https://github.com/pagopa/pdnd-data-contract-cli@pdnd_datacontract_cli_v0.1.9"
 ```
 
-`node scripts/pdnd-dc.cjs doctor` reports whether it is missing. When it is, `check` is the verification you have, and the summary says so, rather than presenting the contract as validated against the specification.
+When the system Python is older than 3.10, `uv` builds the tool on a newer interpreter:
+
+```bash
+uv tool install --python 3.12 "pdnd-data-contract-cli @ git+https://github.com/pagopa/pdnd-data-contract-cli@pdnd_datacontract_cli_v0.1.9"
+```
+
+On 0.1.9 `--version` and `--help` exit 1 with a traceback, `lint` does not: confirm the install with a lint, not a version. `node scripts/pdnd-dc.cjs doctor` reports whether the CLI is missing. When it is, `check` is the verification you have, and the summary says so, rather than presenting the contract as validated against the specification.
 
 For breaking changes between two versions: `node scripts/pdnd-dc.cjs breaking <ref> dc-<entity>.yaml` compares against a git ref, `breaking old.yaml new.yaml` against a file already in the workspace. A removed or renamed field, a changed type, a `required` turned `true` break consumers and belong in the pull request description, not in a post-merge discovery. Without the official CLI you can read both versions and state what breaks, declaring the comparison as manual.
 

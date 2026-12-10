@@ -1,4 +1,4 @@
-// Checks on a JSON example, accepted as a JSON array or as one record per line.
+// Checks on a JSON example: one JSON object, the shape the official lint reads.
 // Compares keys, required fields, value types and the declared ranges. Domain
 // layer.
 import { z } from "zod";
@@ -22,22 +22,40 @@ const jsonExampleSchema = z.union([
 ]);
 
 export function checkJsonExample(context: JsonContext): Finding[] {
-  const records = readRecords(context.source);
-  if (records.length === 0) {
+  const parsed = readExample(context.source);
+  if (parsed.records.length === 0) {
     return [
       finding(
         "error",
         "examples",
         "JSON example is not readable",
-        `\`${context.path}\` (${context.label}) holds no valid JSON record: use a JSON array or one record per line (NDJSON).`,
+        `\`${context.path}\` (${context.label}) holds no JSON object: write one object, \`{"field": "value", ...}\`, spanning as many lines as it needs.`,
       ),
     ];
   }
 
   return [
-    ...checkKeys(context, records),
-    ...checkRequired(context, records),
-    ...checkValues(context, records),
+    ...checkShape(context, parsed.shape),
+    ...checkKeys(context, parsed.records),
+    ...checkRequired(context, parsed.records),
+    ...checkValues(context, parsed.records),
+  ];
+}
+
+// The official lint parses `data` with `json.loads` and reads `.keys()` from the
+// result, so a list fails with `'list' object has no attribute 'keys'` and two
+// objects one per line with `Extra data: line 2 column 1`. Accepting them here
+// would leave the author with a contract the check passes and the lint rejects.
+function checkShape(context: JsonContext, shape: ExampleShape): Finding[] {
+  if (shape === "object") return [];
+  const held = shape === "array" ? "a JSON array" : "more than one JSON object";
+  return [
+    finding(
+      "error",
+      "examples",
+      "JSON example is not a single JSON document",
+      `\`${context.path}\` (${context.label}) holds ${held}: the official lint reads one object and rejects anything else. Keep one object here and show the other records in a \`csv\` example.`,
+    ),
   ];
 }
 
@@ -135,14 +153,26 @@ function report(
   return offenders.length === 0 ? [] : [finding(severity, "examples", title, detail(offenders))];
 }
 
-function readRecords(source: string): Record<string, unknown>[] {
+// A single JSON object is the only shape the official lint accepts; the other
+// two are parsed anyway, so the author gets the key and type findings too.
+type ExampleShape = "object" | "array" | "lines";
+
+interface ParsedExample {
+  records: Record<string, unknown>[];
+  shape: ExampleShape;
+}
+
+function readExample(source: string): ParsedExample {
   const trimmed = source.trim();
-  if (!trimmed) return [];
+  if (!trimmed) return { records: [], shape: "object" };
 
   const whole = tryJson(trimmed);
-  if (whole !== undefined) return toRecords(whole);
+  if (whole !== undefined) {
+    const records = toRecords(whole);
+    return { records, shape: Array.isArray(whole) ? "array" : "object" };
+  }
 
-  return trimmed
+  const lines = trimmed
     .split("\n")
     .map((line) => line.trim())
     .filter(Boolean)
@@ -150,6 +180,7 @@ function readRecords(source: string): Record<string, unknown>[] {
       const value = tryJson(line);
       return value === undefined ? [] : toRecords(value);
     });
+  return { records: lines, shape: "lines" };
 }
 
 function toRecords(document: unknown): Record<string, unknown>[] {
